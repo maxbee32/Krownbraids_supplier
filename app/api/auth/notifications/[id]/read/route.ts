@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 const NOTIFICATION_SERVICE_URL =
   process.env.NOTIFICATION_SERVICE_URL ||
-  "https://2c9e-82-36-98-104.ngrok-free.app/nservice";
+  "https://60a6-82-36-98-104.ngrok-free.app/nservice";
 
 export async function PATCH(
   request: Request,
