@@ -1,4 +1,4 @@
-// app/(protected)/dashboard/page.tsx
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -13,7 +13,15 @@ import {
   ClockIcon,
   SparklesIcon,
   ExclamationTriangleIcon,
+  ChartBarIcon,
+  BuildingStorefrontIcon,
+  ArrowUpRightIcon,
+  CheckCircleIcon,
+  UserCircleIcon,
+  PlusIcon,
+  Squares2X2Icon,
 } from "@heroicons/react/24/outline";
+
 import { useAuthToken } from "../../lib/hooks/useAuthToken";
 import { useRevenue } from "../../lib/hooks/useRevenue";
 
@@ -40,36 +48,56 @@ interface StoredSupplier {
   role?: string;
 }
 
-// ─── Helpers ───
+interface GettingStartedStep {
+  title: string;
+  description: string;
+  href: string;
+  completed: boolean;
+  icon: typeof BuildingStorefrontIcon;
+  action: string;
+}
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null) {
   if (!value) return "—";
-  try {
-    return new Date(value).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return value;
-  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
-function daysBetween(from: Date, to: Date): number {
-  return Math.ceil((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
+function daysBetween(from: Date, to: Date) {
+  return Math.ceil(
+    (to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24)
+  );
 }
 
-function isTrialBusiness(b: BusinessProfile | null): boolean {
-  if (!b) return false;
-  return b.paymentMethod === "TRIAL" || b.paymentStatus === "TRIAL";
+function isTrialBusiness(business: BusinessProfile | null) {
+  return (
+    business?.paymentMethod?.toUpperCase() === "TRIAL" ||
+    business?.paymentStatus?.toUpperCase() === "TRIAL"
+  );
 }
 
-function isPaidBusiness(b: BusinessProfile | null): boolean {
-  if (!b) return false;
-  return b.paymentStatus === "SUCCESS" && b.paymentMethod !== "TRIAL";
+function isPaidBusiness(business: BusinessProfile | null) {
+  return (
+    business?.paymentStatus?.toUpperCase() === "SUCCESS" &&
+    business?.paymentMethod?.toUpperCase() !== "TRIAL"
+  );
 }
 
-// ─── Page ───
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: "GBP",
+    minimumFractionDigits: 2,
+  }).format(value);
+}
 
 export default function SupplierDashboardPage() {
   const [business, setBusiness] = useState<BusinessProfile | null>(null);
@@ -78,515 +106,779 @@ export default function SupplierDashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   const token = useAuthToken();
-  const { summary: revenue, loading: revenueLoading } = useRevenue(token);
+
+  const {
+    summary: revenue,
+    loading: revenueLoading,
+  } = useRevenue(token);
 
   useEffect(() => {
-    const load = async () => {
-      const stored = localStorage.getItem("adminToken");
-      if (!stored) {
-        setError("Not authenticated");
-        setLoading(false);
-        return;
-      }
-
+    const fetchBusiness = async () => {
       try {
+        setLoading(true);
+        setError(null);
+
+        const stored = localStorage.getItem("adminToken");
+
+        if (!stored) {
+          throw new Error("Not authenticated. Please sign in again.");
+        }
+
         const storedSupplier = localStorage.getItem("supplierData");
-        if (storedSupplier) setSupplier(JSON.parse(storedSupplier));
-      } catch {
-        // ignore
-      }
 
-      try {
+        if (storedSupplier) {
+          try {
+            setSupplier(JSON.parse(storedSupplier));
+          } catch {
+            setSupplier(null);
+          }
+        }
+
         const res = await fetch("/api/auth/supplier/me", {
-          headers: { Authorization: `Bearer ${stored}` },
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${stored}`,
+            "Content-Type": "application/json",
+          },
         });
 
-        const text = await res.text();
-        let data;
+        const responseText = await res.text();
+
+        let data: {
+          success?: boolean;
+          message?: string;
+          data?: BusinessProfile;
+        };
+
         try {
-          data = JSON.parse(text);
+          data = JSON.parse(responseText);
         } catch {
-          throw new Error(
-            `Server returned non-JSON (status ${res.status}). Check DevTools → Network.`
-          );
+          throw new Error("The server returned an invalid response.");
         }
 
         if (!res.ok || !data.success) {
-          throw new Error(data.message || "Failed to load business profile");
+          throw new Error(
+            data.message || "Failed to load business profile."
+          );
         }
 
-        setBusiness(data.data);
+        setBusiness(data.data ?? null);
       } catch (err) {
-        console.error("Failed to load dashboard:", err);
         setError(
-          err instanceof Error ? err.message : "Failed to load dashboard"
+          err instanceof Error
+            ? err.message
+            : "Something went wrong while loading your dashboard."
         );
       } finally {
         setLoading(false);
       }
     };
 
-    load();
+    fetchBusiness();
   }, []);
 
-  // ─── Loading ───
-  if (loading) {
-    return (
-      <div className="p-6 flex items-center justify-center min-h-[60vh]">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-neutral-200 border-t-neutral-900" />
-      </div>
-    );
-  }
-
-  // ─── Error ───
-  if (error) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700 text-sm">
-          {error}
-        </div>
-      </div>
-    );
-  }
-
-  // ─── Derived state ───
   const status = business?.status || "IN_PROGRESS";
-  const firstName = supplier?.fullName?.split(" ")[0] || "there";
+
+  const firstName =
+    supplier?.fullName?.trim().split(" ")[0] || "there";
+
   const isTrial = isTrialBusiness(business);
   const isPaid = isPaidBusiness(business);
 
   const trialDaysLeft =
     isTrial && business?.subscriptionEndDate
-      ? daysBetween(new Date(), new Date(business.subscriptionEndDate))
+      ? daysBetween(
+          new Date(),
+          new Date(business.subscriptionEndDate)
+        )
       : null;
 
   const totalRevenue = Number(revenue?.totalRevenue ?? 0);
   const monthRevenue = Number(revenue?.thisMonthRevenue ?? 0);
+
   const hasRevenue = totalRevenue > 0;
 
   const showGettingStarted = isTrial && !hasRevenue;
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-10">
-      {/* ──────────────────────── Header ──────────────────────── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-900">
-            Welcome back, {firstName}
-          </h1>
-          <p className="text-sm text-neutral-600 mt-1.5">
-            {business?.companyName || "Your business"}
-            {business?.companyType && (
-              <span className="text-neutral-400"> · {business.companyType}</span>
-            )}
-          </p>
-        </div>
-        <StatusPill status={status} />
-      </div>
+  const onboardingComplete =
+    business?.onboardingCompleted ?? false;
 
-      {/* ──────────────────────── Trial banner ──────────────────────── */}
-      {isTrial && trialDaysLeft !== null && trialDaysLeft > 0 && (
-        <div
-          className={`flex items-center gap-4 rounded-2xl border p-5 ${
-            trialDaysLeft <= 7
-              ? "border-amber-300 bg-amber-50"
-              : "border-neutral-200 bg-white"
-          }`}
-        >
-          <div
-            className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${
-              trialDaysLeft <= 7
-                ? "bg-amber-100 text-amber-700"
-                : "bg-neutral-100 text-neutral-700"
-            }`}
+  const steps: GettingStartedStep[] = [
+    {
+      title: "Add your first product",
+      description:
+        "Start building your catalogue by adding products to your store.",
+      href: "/dashboard/products",
+      completed: false,
+      icon: PlusIcon,
+      action: "Add product",
+    },
+    {
+      title: "Complete your business profile",
+      description:
+        "Make sure your business information is accurate and up to date.",
+      href: "/dashboard/profile",
+      completed: onboardingComplete,
+      icon: BuildingStorefrontIcon,
+      action: "View profile",
+    },
+    {
+      title: "Review your subscription",
+      description:
+        "Check your subscription plan and payment information.",
+      href: "/dashboard/subscription",
+      completed: isPaid,
+      icon: CreditCardIcon,
+      action: "View subscription",
+    },
+  ];
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl">
+          <div className="animate-pulse space-y-8">
+            <div className="h-8 w-64 rounded-lg bg-neutral-200" />
+            <div className="h-5 w-80 max-w-full rounded-lg bg-neutral-200" />
+            <div className="h-64 rounded-3xl bg-neutral-200" />
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="h-36 rounded-2xl bg-neutral-200" />
+              <div className="h-36 rounded-2xl bg-neutral-200" />
+              <div className="h-36 rounded-2xl bg-neutral-200" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
+        <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50">
+            <ExclamationTriangleIcon className="h-7 w-7 text-red-600" />
+          </div>
+
+          <h2 className="mt-5 text-xl font-bold text-neutral-900">
+            Unable to load dashboard
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-neutral-600">
+            {error}
+          </p>
+
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-6 inline-flex items-center justify-center rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800"
           >
-            {trialDaysLeft <= 7 ? (
-              <ExclamationTriangleIcon className="h-5 w-5" />
-            ) : (
-              <ClockIcon className="h-5 w-5" />
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p
-              className={`text-sm font-semibold ${
-                trialDaysLeft <= 7 ? "text-amber-900" : "text-neutral-900"
-              }`}
-            >
-              {trialDaysLeft <= 7
-                ? `Trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"}`
-                : `${trialDaysLeft} days left on your free trial`}
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-neutral-50 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-8">
+
+        {/* Header */}
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+          <div>
+            <div className="mb-3 flex items-center gap-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-900">
+                <Squares2X2Icon className="h-5 w-5 text-white" />
+              </div>
+
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-500">
+                Supplier workspace
+              </span>
+            </div>
+
+            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+              Welcome back, {firstName}
+            </h1>
+
+            <p className="mt-2 text-sm text-neutral-500 sm:text-base">
+              Here&apos;s what&apos;s happening with your business today.
             </p>
-            <p
-              className={`text-sm mt-1 ${
-                trialDaysLeft <= 7 ? "text-amber-700" : "text-neutral-600"
-              }`}
-            >
-              {trialDaysLeft <= 7
-                ? "Choose a plan to keep selling after your trial ends."
-                : `Your trial ends on ${formatDate(business?.subscriptionEndDate ?? null)}.`}
-            </p>
           </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusPill status={status} />
+
+            <Link
+              href="/dashboard/profile"
+              className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-semibold text-neutral-800 shadow-sm transition hover:bg-neutral-100"
+            >
+              <UserCircleIcon className="h-5 w-5" />
+              My profile
+            </Link>
+          </div>
+        </div>
+
+        {/* Business identity */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-neutral-100">
+              <BuildingStorefrontIcon className="h-6 w-6 text-neutral-700" />
+            </div>
+
+            <div>
+              <p className="font-semibold text-neutral-900">
+                {business?.companyName || "Your business"}
+              </p>
+
+              <p className="mt-1 text-sm text-neutral-500">
+                {business?.companyType || "Business account"}
+              </p>
+            </div>
+          </div>
+
           <Link
-            href="/dashboard/subscription"
-            className={`flex-shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition ${
-              trialDaysLeft <= 7
-                ? "bg-amber-600 text-white hover:bg-amber-700"
-                : "border border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50"
-            }`}
+            href="/dashboard/profile"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-700 transition hover:text-neutral-950"
           >
-            {trialDaysLeft <= 7 ? "Choose a plan" : "Upgrade"}
+            Manage business
+            <ArrowUpRightIcon className="h-4 w-4" />
           </Link>
         </div>
-      )}
 
-      {/* ──────────────────────── Overview cards ──────────────────────── */}
-      <section>
-        <h2 className="text-xs font-semibold uppercase tracking-[0.15em] text-neutral-500 mb-4">
-          Overview
-        </h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Revenue */}
-          <div className="flex min-h-[168px] flex-col rounded-2xl border border-neutral-200 bg-white p-6">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                <BanknotesIcon className="h-5 w-5" />
+        {/* Trial notification */}
+        {isTrial && trialDaysLeft !== null && trialDaysLeft > 0 && (
+          <div className="flex flex-col gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100">
+                <ClockIcon className="h-5 w-5 text-amber-700" />
               </div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                Revenue
-              </p>
-            </div>
 
-            <div className="mt-5 flex-1">
-              {revenueLoading ? (
-                <div className="space-y-2">
-                  <div className="h-8 w-32 bg-neutral-100 rounded animate-pulse" />
-                  <div className="h-4 w-24 bg-neutral-50 rounded animate-pulse" />
-                </div>
-              ) : hasRevenue ? (
-                <>
-                  <p className="text-3xl font-semibold tracking-tight text-neutral-900">
-                    £{totalRevenue.toLocaleString("en-GB", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </p>
-                  <p className="mt-1.5 text-sm text-neutral-500">
-                    £{monthRevenue.toFixed(2)} this month
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-3xl font-semibold tracking-tight text-neutral-300">
-                    £0.00
-                  </p>
-                  <p className="mt-1.5 text-sm text-neutral-500">
-                    No revenue yet
-                  </p>
-                </>
-              )}
-            </div>
+              <div>
+                <h3 className="font-semibold text-amber-950">
+                  Your free trial is active
+                </h3>
 
-            <div className="mt-4 border-t border-neutral-100 pt-3">
-              <p className="text-xs text-neutral-500">
-                {hasRevenue
-                  ? "Updated from your recent orders"
-                  : "Revenue appears after your first order"}
-              </p>
-            </div>
-          </div>
-
-          {/* Plan */}
-          <div className="flex min-h-[168px] flex-col rounded-2xl border border-neutral-200 bg-white p-6">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                <CreditCardIcon className="h-5 w-5" />
+                <p className="mt-1 text-sm leading-6 text-amber-800">
+                  You have{" "}
+                  <strong>
+                    {trialDaysLeft}{" "}
+                    {trialDaysLeft === 1 ? "day" : "days"}
+                  </strong>{" "}
+                  remaining in your trial. Review your subscription
+                  before it expires.
+                </p>
               </div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                Plan
-              </p>
             </div>
 
-            <div className="mt-5 flex-1">
-              <p className="text-3xl font-semibold tracking-tight text-neutral-900">
-                {business?.planName || "—"}
-              </p>
-              <p className="mt-1.5 text-sm text-neutral-500">
-                {isTrial
-                  ? "Free trial · no billing"
-                  : isPaid
-                    ? `Billed ${business?.billingCycle ?? "monthly"}`
-                    : "Not yet activated"}
-              </p>
-            </div>
-
-            <div className="mt-4 border-t border-neutral-100 pt-3">
-              <Link
-                href="/dashboard/subscription"
-                className="text-xs font-medium text-neutral-700 hover:text-neutral-900"
-              >
-                {isTrial ? "Choose a paid plan →" : "Manage subscription →"}
-              </Link>
-            </div>
-          </div>
-
-          {/* Subscription */}
-          <div className="flex min-h-[168px] flex-col rounded-2xl border border-neutral-200 bg-white p-6">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                <ShieldCheckIcon className="h-5 w-5" />
-              </div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                {isTrial ? "Trial ends" : "Renews"}
-              </p>
-            </div>
-
-            <div className="mt-5 flex-1">
-              <p className="text-3xl font-semibold tracking-tight text-neutral-900">
-                {isTrial
-                  ? trialDaysLeft !== null
-                    ? `${trialDaysLeft}d`
-                    : "—"
-                  : formatDate(business?.subscriptionEndDate ?? null)}
-              </p>
-              <p className="mt-1.5 text-sm text-neutral-500">
-                {isTrial
-                  ? `Ends ${formatDate(business?.subscriptionEndDate ?? null)}`
-                  : business?.subscriptionStartDate
-                    ? `Started ${formatDate(business.subscriptionStartDate)}`
-                    : "No active subscription"}
-              </p>
-            </div>
-
-            <div className="mt-4 border-t border-neutral-100 pt-3">
-              <p className="text-xs text-neutral-500">
-                {isTrial && trialDaysLeft !== null
-                  ? trialDaysLeft <= 7
-                    ? "Trial ending soon"
-                    : "Trial active"
-                  : "Subscription active"}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ──────────────────────── Getting started ──────────────────────── */}
-      {showGettingStarted && (
-        <section className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8">
-          <div className="flex items-start gap-4 mb-6">
-            <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 ring-1 ring-amber-500/20">
-              <SparklesIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
-                Get started
-              </h2>
-              <p className="text-sm text-neutral-600 mt-1">
-                Three steps to start selling on KrownBraids.
-              </p>
-            </div>
-          </div>
-
-          <ol className="space-y-3">
-            <GettingStartedStep
-              number={1}
-              title="Add your first product"
-              description="Upload a product with pricing and stock to make it visible to buyers."
-              href="/dashboard/products"
-              actionLabel="Add product"
-            />
-            <GettingStartedStep
-              number={2}
-              title="Complete your business profile"
-              description="Add your logo, description, and contact details so buyers recognize you."
-              href="/dashboard/profile"
-              actionLabel="Edit profile"
-            />
-            <GettingStartedStep
-              number={3}
-              title="Review your subscription"
-              description="See what's included in your trial and when it ends."
+            <Link
               href="/dashboard/subscription"
-              actionLabel="View plan"
-            />
-          </ol>
-        </section>
-      )}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800"
+            >
+              View subscription
+              <ArrowRightIcon className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
 
-      {/* ──────────────────────── Manage ──────────────────────── */}
-      <section>
-        <h2 className="text-xs font-semibold uppercase tracking-[0.15em] text-neutral-500 mb-4">
-          Manage
-        </h2>
-        <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white divide-y divide-neutral-100">
-          <ManageRow
-            href="/dashboard/products"
-            icon={<TruckIcon className="h-5 w-5" />}
-            iconBg="bg-emerald-50 text-emerald-600"
-            title="Products"
-            desc="Add and manage your inventory"
-            meta="Inventory"
+        {/* Expired trial notification */}
+        {isTrial && trialDaysLeft !== null && trialDaysLeft <= 0 && (
+          <div className="flex flex-col gap-4 rounded-2xl border border-red-200 bg-red-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100">
+                <ExclamationTriangleIcon className="h-5 w-5 text-red-700" />
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-red-950">
+                  Your trial period has ended
+                </h3>
+
+                <p className="mt-1 text-sm text-red-800">
+                  Review your subscription to continue using your
+                  business workspace.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/dashboard/subscription"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800"
+            >
+              Review subscription
+              <ArrowRightIcon className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
+
+        {/* Revenue overview */}
+        <section className="overflow-hidden rounded-3xl bg-neutral-900 text-white shadow-sm">
+          <div className="grid lg:grid-cols-[1.4fr_1fr]">
+            <div className="p-6 sm:p-8 lg:p-10">
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
+                  <ChartBarIcon className="h-5 w-5 text-neutral-200" />
+                </div>
+
+                <span className="text-sm font-medium text-neutral-300">
+                  Revenue overview
+                </span>
+              </div>
+
+              <div className="mt-8">
+                <p className="text-sm text-neutral-400">
+                  Total revenue
+                </p>
+
+                <div className="mt-2 flex flex-wrap items-baseline gap-3">
+                  <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">
+                    {revenueLoading
+                      ? "..."
+                      : formatCurrency(totalRevenue)}
+                  </h2>
+
+                  {!revenueLoading && hasRevenue && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                      <ArrowUpRightIcon className="h-3.5 w-3.5" />
+                      Revenue generated
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-3 max-w-md text-sm leading-6 text-neutral-400">
+                  Track the money generated through your KrownBraids
+                  business and monitor your sales performance.
+                </p>
+              </div>
+
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link
+                  href="/dashboard/orders"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-neutral-900 transition hover:bg-neutral-200"
+                >
+                  View orders
+                  <ArrowRightIcon className="h-4 w-4" />
+                </Link>
+
+                <Link
+                  href="/dashboard/products"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                >
+                  Manage products
+                </Link>
+              </div>
+            </div>
+
+            <div className="border-t border-white/10 bg-white/[0.04] p-6 sm:p-8 lg:border-l lg:border-t-0 lg:p-10">
+              <p className="text-sm font-medium text-neutral-400">
+                This month
+              </p>
+
+              <div className="mt-3">
+                <p className="text-3xl font-bold tracking-tight sm:text-4xl">
+                  {revenueLoading
+                    ? "..."
+                    : formatCurrency(monthRevenue)}
+                </p>
+
+                <p className="mt-2 text-sm text-neutral-400">
+                  Revenue generated this month
+                </p>
+              </div>
+
+              <div className="mt-8 border-t border-white/10 pt-6">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm text-neutral-400">
+                    Account status
+                  </span>
+
+                  <span className="text-sm font-semibold text-white">
+                    {getStatusLabel(status)}
+                  </span>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <span className="text-sm text-neutral-400">
+                    Subscription
+                  </span>
+
+                  <span className="text-sm font-semibold text-white">
+                    {isTrial
+                      ? "Free trial"
+                      : isPaid
+                        ? "Paid plan"
+                        : "Not confirmed"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Business overview */}
+        <section>
+          <SectionHeading
+            title="Business overview"
+            description="A quick look at your business account and subscription."
           />
-          <ManageRow
-            href="/dashboard/orders"
-            icon={<ClipboardDocumentListIcon className="h-5 w-5" />}
-            iconBg="bg-blue-50 text-blue-600"
-            title="Orders"
-            desc="Track incoming orders and shipments"
-            meta="Sales"
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <OverviewCard
+              icon={CreditCardIcon}
+              label="Current plan"
+              value={business?.planName || "No plan selected"}
+              description={
+                business?.billingCycle
+                  ? `${business.billingCycle} billing`
+                  : "Your subscription plan"
+              }
+              iconBackground="bg-neutral-100"
+              iconColor="text-neutral-700"
+            />
+
+            <OverviewCard
+              icon={ClockIcon}
+              label={isTrial ? "Trial ends" : "Subscription ends"}
+              value={
+                business?.subscriptionEndDate
+                  ? formatDate(business.subscriptionEndDate)
+                  : "Not available"
+              }
+              description={
+                isTrial && trialDaysLeft !== null
+                  ? trialDaysLeft > 0
+                    ? `${trialDaysLeft} days remaining`
+                    : "Trial period ended"
+                  : "Your subscription end date"
+              }
+              iconBackground="bg-neutral-100"
+              iconColor="text-neutral-700"
+            />
+
+            <OverviewCard
+              icon={ShieldCheckIcon}
+              label="Business status"
+              value={getStatusLabel(status)}
+              description="Current account approval status"
+              iconBackground="bg-neutral-100"
+              iconColor="text-neutral-700"
+            />
+          </div>
+        </section>
+
+        {/* Getting started */}
+        {showGettingStarted && (
+          <section>
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <SectionHeading
+                title="Getting started"
+                description="Complete these steps to get the most out of your supplier workspace."
+              />
+
+              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600">
+                <SparklesIcon className="h-4 w-4" />
+                Setup guide
+              </span>
+            </div>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-3">
+              {steps.map((step, index) => (
+                <div
+                  key={step.title}
+                  className="flex flex-col rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-100">
+                      <step.icon className="h-5 w-5 text-neutral-800" />
+                    </div>
+
+                    {step.completed ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        <CheckCircleIcon className="h-4 w-4" />
+                        Completed
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold text-neutral-400">
+                        STEP 0{index + 1}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="mt-5 font-semibold text-neutral-900">
+                    {step.title}
+                  </h3>
+
+                  <p className="mt-2 flex-1 text-sm leading-6 text-neutral-500">
+                    {step.description}
+                  </p>
+
+                  <Link
+                    href={step.href}
+                    className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 transition hover:text-neutral-600"
+                  >
+                    {step.action}
+                    <ArrowRightIcon className="h-4 w-4" />
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Management */}
+        <section>
+          <SectionHeading
+            title="Manage your business"
+            description="Quick access to the tools you need to run your business."
           />
-          <ManageRow
-            href="/dashboard/profile"
-            icon={<ShieldCheckIcon className="h-5 w-5" />}
-            iconBg="bg-violet-50 text-violet-600"
-            title="Business profile"
-            desc="View and update your company details"
-            meta="Account"
-          />
-          <ManageRow
-            href="/dashboard/subscription"
-            icon={<CreditCardIcon className="h-5 w-5" />}
-            iconBg="bg-amber-50 text-amber-600"
-            title="Subscription"
-            desc="Manage your plan and billing"
-            meta="Billing"
-          />
-        </div>
-      </section>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ManagementCard
+              icon={BuildingStorefrontIcon}
+              title="Products"
+              description="Manage your product catalogue and listings."
+              href="/dashboard/products"
+              iconBackground="bg-neutral-100"
+              iconColor="text-neutral-800"
+            />
+
+            <ManagementCard
+              icon={ClipboardDocumentListIcon}
+              title="Orders"
+              description="View and manage customer orders."
+              href="/dashboard/orders"
+              iconBackground="bg-neutral-100"
+              iconColor="text-neutral-800"
+            />
+
+            <ManagementCard
+              icon={UserCircleIcon}
+              title="Business profile"
+              description="Update your business details and information."
+              href="/dashboard/profile"
+              iconBackground="bg-neutral-100"
+              iconColor="text-neutral-800"
+            />
+
+            <ManagementCard
+              icon={BanknotesIcon}
+              title="Subscription"
+              description="Manage your plan and payment details."
+              href="/dashboard/subscription"
+              iconBackground="bg-neutral-100"
+              iconColor="text-neutral-800"
+            />
+          </div>
+        </section>
+
+        {/* Account information */}
+        <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100">
+                <TruckIcon className="h-5 w-5 text-neutral-700" />
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-neutral-900">
+                  Need help with your supplier account?
+                </h3>
+
+                <p className="mt-1 text-sm leading-6 text-neutral-500">
+                  Keep your business details and subscription
+                  information up to date.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/dashboard/profile"
+              className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-neutral-900 transition hover:text-neutral-600"
+            >
+              Manage account
+              <ArrowUpRightIcon className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+
+        {/* Footer */}
+        <footer className="border-t border-neutral-200 pt-6">
+          <div className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
+            <p className="text-xs text-neutral-400">
+              © {new Date().getFullYear()} KrownBraids. All rights reserved.
+            </p>
+
+            <p className="text-xs font-medium text-neutral-500">
+              Supplier Workspace
+            </p>
+          </div>
+        </footer>
+      </div>
+    </main>
+  );
+}
+
+/* ----------------------------------
+   Section heading
+---------------------------------- */
+
+function SectionHeading({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div>
+      <h2 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl">
+        {title}
+      </h2>
+
+      <p className="mt-1 text-sm leading-6 text-neutral-500">
+        {description}
+      </p>
     </div>
   );
 }
 
-// ─── Status pill ───
+/* ----------------------------------
+   Status helpers
+---------------------------------- */
 
-function StatusPill({ status }: { status: string }) {
-  const map: Record<string, { label: string; className: string }> = {
-    APPROVED: {
-      label: "Active",
-      className: "bg-emerald-50 text-emerald-800 ring-emerald-500/20",
-    },
-    ACTIVE: {
-      label: "Active",
-      className: "bg-emerald-50 text-emerald-800 ring-emerald-500/20",
-    },
-    PAYMENT_CONFIRMED: {
-      label: "Awaiting approval",
-      className: "bg-blue-50 text-blue-800 ring-blue-500/20",
-    },
-    PENDING_APPROVAL: {
-      label: "Pending approval",
-      className: "bg-blue-50 text-blue-800 ring-blue-500/20",
-    },
-    REVIEW: {
-      label: "In review",
-      className: "bg-blue-50 text-blue-800 ring-blue-500/20",
-    },
-    IN_PROGRESS: {
-      label: "Onboarding",
-      className: "bg-yellow-50 text-yellow-800 ring-yellow-500/20",
-    },
-    REJECTED: {
-      label: "Rejected",
-      className: "bg-red-50 text-red-800 ring-red-500/20",
-    },
-    DECLINED: {
-      label: "Rejected",
-      className: "bg-red-50 text-red-800 ring-red-500/20",
-    },
-    SUSPENDED: {
-      label: "Suspended",
-      className: "bg-orange-50 text-orange-800 ring-orange-500/20",
-    },
+function getStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    APPROVED: "Approved",
+    ACTIVE: "Active",
+    PAYMENT_CONFIRMED: "Payment confirmed",
+    PENDING_APPROVAL: "Pending approval",
+    REVIEW: "Under review",
+    IN_PROGRESS: "In progress",
+    REJECTED: "Rejected",
+    DECLINED: "Declined",
+    SUSPENDED: "Suspended",
   };
 
-  const config = map[status] ?? {
-    label: status || "Unknown",
-    className: "bg-neutral-100 text-neutral-700 ring-neutral-500/20",
+  return labels[status?.toUpperCase()] || "In progress";
+}
+
+function StatusPill({ status }: { status: string }) {
+  const normalized = status?.toUpperCase() || "IN_PROGRESS";
+
+  const styles: Record<string, string> = {
+    APPROVED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    ACTIVE: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    PAYMENT_CONFIRMED:
+      "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    PENDING_APPROVAL: "bg-blue-50 text-blue-700 ring-blue-200",
+    REVIEW: "bg-blue-50 text-blue-700 ring-blue-200",
+    IN_PROGRESS: "bg-amber-50 text-amber-700 ring-amber-200",
+    REJECTED: "bg-red-50 text-red-700 ring-red-200",
+    DECLINED: "bg-red-50 text-red-700 ring-red-200",
+    SUSPENDED: "bg-orange-50 text-orange-700 ring-orange-200",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium ring-1 ring-inset ${config.className}`}
+      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${
+        styles[normalized] ||
+        "bg-neutral-100 text-neutral-700 ring-neutral-200"
+      }`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {config.label}
+      {getStatusLabel(normalized)}
     </span>
   );
 }
 
-// ─── Getting started step ───
+/* ----------------------------------
+   Overview card
+---------------------------------- */
 
-function GettingStartedStep({
-  number,
-  title,
+function OverviewCard({
+  icon: Icon,
+  label,
+  value,
   description,
-  href,
-  actionLabel,
+  iconBackground,
+  iconColor,
 }: {
-  number: number;
-  title: string;
+  icon: typeof CreditCardIcon;
+  label: string;
+  value: string;
   description: string;
-  href: string;
-  actionLabel: string;
+  iconBackground: string;
+  iconColor: string;
 }) {
   return (
-    <li className="flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-5 transition hover:border-neutral-300">
-      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs font-semibold text-white">
-        {number}
+    <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium text-neutral-500">
+            {label}
+          </p>
+
+          <h3 className="mt-2 break-words text-xl font-bold text-neutral-900">
+            {value}
+          </h3>
+        </div>
+
+        <div
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconBackground}`}
+        >
+          <Icon className={`h-5 w-5 ${iconColor}`} />
+        </div>
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-neutral-900">{title}</p>
-        <p className="mt-1 text-xs leading-relaxed text-neutral-600">
-          {description}
-        </p>
-      </div>
-      <Link
-        href={href}
-        className="flex-shrink-0 rounded-lg border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-700 transition hover:border-neutral-300 hover:bg-neutral-50"
-      >
-        {actionLabel}
-      </Link>
-    </li>
+
+      <p className="mt-3 text-xs text-neutral-500">
+        {description}
+      </p>
+    </div>
   );
 }
 
-// ─── Manage row ───
+/* ----------------------------------
+   Management card
+---------------------------------- */
 
-function ManageRow({
-  href,
-  icon,
-  iconBg,
+function ManagementCard({
+  icon: Icon,
   title,
-  desc,
-  meta,
+  description,
+  href,
+  iconBackground,
+  iconColor,
 }: {
-  href: string;
-  icon: React.ReactNode;
-  iconBg: string;
+  icon: typeof BuildingStorefrontIcon;
   title: string;
-  desc: string;
-  meta?: string;
+  description: string;
+  href: string;
+  iconBackground: string;
+  iconColor: string;
 }) {
   return (
     <Link
       href={href}
-      className="group flex items-center gap-4 px-6 py-4 transition hover:bg-neutral-50"
+      className="group flex min-h-[190px] flex-col rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-neutral-300 hover:shadow-md"
     >
-      <div
-        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${iconBg}`}
-      >
-        {icon}
+      <div className="flex items-start justify-between">
+        <div
+          className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconBackground}`}
+        >
+          <Icon className={`h-5 w-5 ${iconColor}`} />
+        </div>
+
+        <ArrowUpRightIcon className="h-5 w-5 text-neutral-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-neutral-900" />
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-neutral-900">{title}</p>
-        <p className="mt-0.5 truncate text-sm text-neutral-500">{desc}</p>
+
+      <div className="mt-5">
+        <h3 className="font-semibold text-neutral-900">
+          {title}
+        </h3>
+
+        <p className="mt-2 text-sm leading-6 text-neutral-500">
+          {description}
+        </p>
       </div>
-      {meta && (
-        <span className="hidden flex-shrink-0 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-neutral-500 sm:inline">
-          {meta}
-        </span>
-      )}
-      <ArrowRightIcon className="h-4 w-4 flex-shrink-0 text-neutral-300 transition-colors group-hover:text-neutral-500" />
     </Link>
   );
 }

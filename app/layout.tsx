@@ -14,6 +14,11 @@ export const metadata: Metadata = {
   title: "KrownBraids Supplier Portal",
   description: "Premium hair products supplier platform",
   keywords: "hair products, supplier, wholesale, braids, beauty",
+  icons: {
+    icon: '/icon.png',
+    shortcut: '/icon.png',
+    apple: '/icon.png',
+  },
 };
 
 export default function RootLayout({

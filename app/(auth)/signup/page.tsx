@@ -1,26 +1,28 @@
-// app/(auth)/signup/page.tsx
+
 import { AuthCard } from "../../components/auth/AuthCard";
 import { SignupForm } from "../../components/auth/SignupForm";
 
 export const metadata = {
-  title: "Sign Up | KrownBraids Supplier",
-  description: "Create your supplier account",
+  title: "Create Account | KrownBraids Supplier",
+  description:
+    "Join KrownBraids and manage your beauty wholesale business from one place.",
 };
 
 export default function SignupPage() {
   return (
     <AuthCard
       title="Create your supplier account"
-      subtitle="Set up your profile and start listing products"
+      subtitle="A few details to get your wholesale business started."
       panel={{
-        eyebrow: "Supplier Portal",
-        title: "A better way to run wholesale.",
-        body: "Everything you need to sell beauty products to salons, spas, and retailers — without spreadsheets.",
+        eyebrow: "KrownBraids Supplier Portal",
+        title: "Your wholesale business, organised.",
+        body:
+          "Bring your products, inventory and wholesale orders together in one place. Build your presence and connect with beauty businesses.",
         features: [
-          "Upload your full catalog with tiered pricing",
-          "Track stock across multiple warehouses",
+          "Showcase your products with wholesale pricing",
+          "Manage inventory and stock levels",
           "Receive and fulfil wholesale orders",
-          "Get discovered by beauty businesses",
+          "Connect with salons, spas and retailers",
         ],
       }}
     >

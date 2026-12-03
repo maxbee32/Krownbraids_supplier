@@ -1,25 +1,42 @@
-// app/dashboard/transactions/page.tsx
+
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   MagnifyingGlassIcon,
   EyeIcon,
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   FunnelIcon,
+  ArrowPathIcon,
+  WalletIcon,
+  BanknotesIcon,
+  ClockIcon,
+  ArrowTrendingUpIcon,
+  XMarkIcon,
+  ReceiptRefundIcon,
+  CreditCardIcon,
 } from "@heroicons/react/24/outline";
+
 import {
   MOCK_TRANSACTIONS,
   type Transaction,
 } from "./mockTransactions";
+
 import { TransactionDetailModal } from "./TransactionDetailModal";
 
-type StatusFilter = "ALL" | "COMPLETED" | "PENDING" | "FAILED" | "REFUNDED";
+type StatusFilter =
+  | "ALL"
+  | "COMPLETED"
+  | "PENDING"
+  | "FAILED"
+  | "REFUNDED";
+
 type TypeFilter = "ALL" | "SALE" | "REFUND" | "PAYOUT";
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
+
   try {
     return new Date(value).toLocaleDateString("en-GB", {
       day: "2-digit",
@@ -31,21 +48,39 @@ function formatDate(value: string | null): string {
   }
 }
 
-function money(v: number): string {
-  const sign = v < 0 ? "-" : "";
-  return `${sign}£${Math.abs(v).toFixed(2)}`;
+function formatDateTime(value: string | null): string {
+  if (!value) return "—";
+
+  try {
+    return new Date(value).toLocaleString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return value;
+  }
+}
+
+function money(value: number): string {
+  const sign = value < 0 ? "-" : "";
+  return `${sign}£${Math.abs(value).toFixed(2)}`;
 }
 
 function statusBadge(status: Transaction["status"]): string {
   switch (status) {
     case "COMPLETED":
-      return "bg-green-100 text-green-700 border-green-200";
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
     case "PENDING":
-      return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      return "bg-amber-50 text-amber-700 border-amber-200";
     case "FAILED":
-      return "bg-red-100 text-red-700 border-red-200";
+      return "bg-red-50 text-red-700 border-red-200";
     case "REFUNDED":
-      return "bg-orange-100 text-orange-700 border-orange-200";
+      return "bg-orange-50 text-orange-700 border-orange-200";
+    default:
+      return "bg-neutral-100 text-neutral-600 border-neutral-200";
   }
 }
 
@@ -59,6 +94,8 @@ function statusLabel(status: Transaction["status"]): string {
       return "Failed";
     case "REFUNDED":
       return "Refunded";
+    default:
+      return status;
   }
 }
 
@@ -72,7 +109,292 @@ function typeLabel(type: Transaction["type"]): string {
       return "Payout";
     case "FEE":
       return "Fee";
+    default:
+      return type;
   }
+}
+
+function TransactionIcon({
+  type,
+}: {
+  type: Transaction["type"];
+}) {
+  const className = "h-5 w-5";
+
+  switch (type) {
+    case "SALE":
+      return <ArrowDownLeftIcon className={className} />;
+    case "REFUND":
+      return <ReceiptRefundIcon className={className} />;
+    case "PAYOUT":
+      return <ArrowUpRightIcon className={className} />;
+    case "FEE":
+      return <CreditCardIcon className={className} />;
+    default:
+      return <BanknotesIcon className={className} />;
+  }
+}
+
+function transactionIconStyle(type: Transaction["type"]): string {
+  switch (type) {
+    case "SALE":
+      return "bg-emerald-50 text-emerald-700";
+    case "REFUND":
+      return "bg-orange-50 text-orange-700";
+    case "PAYOUT":
+      return "bg-blue-50 text-blue-700";
+    case "FEE":
+      return "bg-neutral-100 text-neutral-600";
+    default:
+      return "bg-neutral-100 text-neutral-600";
+  }
+}
+
+function FilterButton({
+  active,
+  children,
+  onClick,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex-shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
+        active
+          ? "border-neutral-950 bg-neutral-950 text-white shadow-sm"
+          : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 hover:bg-neutral-50 hover:text-neutral-950"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SummaryCard({
+  label,
+  value,
+  description,
+  icon,
+  accent,
+}: {
+  label: string;
+  value: string;
+  description: string;
+  icon: React.ReactNode;
+  accent?: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition hover:border-neutral-300 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-neutral-500">
+            {label}
+          </p>
+          <p className="mt-2 truncate text-xl font-bold tracking-tight text-neutral-950 sm:text-2xl">
+            {value}
+          </p>
+        </div>
+
+        <div
+          className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${
+            accent || "bg-neutral-100 text-neutral-700"
+          }`}
+        >
+          {icon}
+        </div>
+      </div>
+
+      <p className="mt-3 text-xs text-neutral-400">
+        {description}
+      </p>
+    </div>
+  );
+}
+
+function TransactionRow({
+  transaction,
+  onView,
+}: {
+  transaction: Transaction;
+  onView: () => void;
+}) {
+  const isCredit = transaction.amount > 0;
+
+  return (
+    <tr className="group border-b border-neutral-100 transition-colors last:border-0 hover:bg-neutral-50/80">
+      <td className="px-5 py-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${transactionIconStyle(
+              transaction.type
+            )}`}
+          >
+            <TransactionIcon type={transaction.type} />
+          </div>
+
+          <div className="min-w-0">
+            <p className="max-w-[260px] truncate text-sm font-semibold text-neutral-900">
+              {transaction.description}
+            </p>
+            <p className="mt-1 text-xs text-neutral-400">
+              {typeLabel(transaction.type)}
+              {transaction.customerName &&
+                ` · ${transaction.customerName}`}
+            </p>
+          </div>
+        </div>
+      </td>
+
+      <td className="hidden px-5 py-4 sm:table-cell">
+        <span className="font-mono text-xs text-neutral-500">
+          {transaction.reference}
+        </span>
+      </td>
+
+      <td className="hidden px-5 py-4 md:table-cell">
+        <span className="text-xs text-neutral-500">
+          {formatDate(transaction.createdAt)}
+        </span>
+      </td>
+
+      <td className="px-5 py-4 text-right">
+        <span
+          className={`whitespace-nowrap text-sm font-semibold tabular-nums ${
+            isCredit ? "text-neutral-900" : "text-red-600"
+          }`}
+        >
+          {money(transaction.amount)}
+        </span>
+      </td>
+
+      <td className="hidden px-5 py-4 text-right lg:table-cell">
+        <span
+          className={`whitespace-nowrap text-sm font-bold tabular-nums ${
+            transaction.netAmount >= 0
+              ? "text-emerald-700"
+              : "text-red-700"
+          }`}
+        >
+          {money(transaction.netAmount)}
+        </span>
+      </td>
+
+      <td className="px-5 py-4">
+        <span
+          className={`inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${statusBadge(
+            transaction.status
+          )}`}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+          {statusLabel(transaction.status)}
+        </span>
+      </td>
+
+      <td className="px-5 py-4 text-right">
+        <button
+          type="button"
+          onClick={onView}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 hover:text-neutral-950"
+        >
+          <EyeIcon className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">View</span>
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function MobileTransactionCard({
+  transaction,
+  onView,
+}: {
+  transaction: Transaction;
+  onView: () => void;
+}) {
+  const isCredit = transaction.amount > 0;
+
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${transactionIconStyle(
+              transaction.type
+            )}`}
+          >
+            <TransactionIcon type={transaction.type} />
+          </div>
+
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-neutral-900">
+              {transaction.description}
+            </p>
+            <p className="mt-1 text-xs text-neutral-400">
+              {typeLabel(transaction.type)}
+            </p>
+          </div>
+        </div>
+
+        <span
+          className={`flex-shrink-0 text-sm font-bold tabular-nums ${
+            isCredit ? "text-neutral-900" : "text-red-600"
+          }`}
+        >
+          {money(transaction.amount)}
+        </span>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] text-neutral-500">
+            {transaction.reference}
+          </p>
+          <p className="mt-1 text-xs text-neutral-400">
+            {formatDateTime(transaction.createdAt)}
+          </p>
+        </div>
+
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${statusBadge(
+            transaction.status
+          )}`}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+          {statusLabel(transaction.status)}
+        </span>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-3">
+        <div>
+          <p className="text-[10px] font-medium uppercase tracking-wider text-neutral-400">
+            Net amount
+          </p>
+          <p
+            className={`mt-1 text-sm font-bold tabular-nums ${
+              transaction.netAmount >= 0
+                ? "text-emerald-700"
+                : "text-red-700"
+            }`}
+          >
+            {money(transaction.netAmount)}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onView}
+          className="inline-flex items-center gap-2 rounded-lg bg-neutral-950 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-neutral-800"
+        >
+          <EyeIcon className="h-3.5 w-3.5" />
+          View details
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function TransactionsPage() {
@@ -82,8 +404,8 @@ export default function TransactionsPage() {
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
-  const openModal = (txn: Transaction) => {
-    setSelected(txn);
+  const openModal = (transaction: Transaction) => {
+    setSelected(transaction);
     setModalOpen(true);
   };
 
@@ -92,277 +414,368 @@ export default function TransactionsPage() {
     setTimeout(() => setSelected(null), 200);
   };
 
-  const filtered = MOCK_TRANSACTIONS.filter((t) => {
-    const matchesStatus =
-      statusFilter === "ALL" || t.status === statusFilter;
-    const matchesType = typeFilter === "ALL" || t.type === typeFilter;
+  const filtered = useMemo(() => {
+    const query = search.toLowerCase().trim();
 
-    const q = search.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      t.reference.toLowerCase().includes(q) ||
-      t.description.toLowerCase().includes(q) ||
-      (t.orderId || "").toLowerCase().includes(q) ||
-      (t.customerName || "").toLowerCase().includes(q);
+    return MOCK_TRANSACTIONS.filter((transaction) => {
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        transaction.status === statusFilter;
 
-    return matchesStatus && matchesType && matchesSearch;
-  });
+      const matchesType =
+        typeFilter === "ALL" ||
+        transaction.type === typeFilter;
 
-  // Revenue = completed sales only (no refunds, no pending)
+      const matchesSearch =
+        !query ||
+        transaction.reference.toLowerCase().includes(query) ||
+        transaction.description.toLowerCase().includes(query) ||
+        (transaction.orderId || "").toLowerCase().includes(query) ||
+        (transaction.customerName || "").toLowerCase().includes(query);
+
+      return matchesStatus && matchesType && matchesSearch;
+    });
+  }, [search, statusFilter, typeFilter]);
+
+  // Completed sales only: excludes refunds, pending transactions and fees.
   const completedSales = MOCK_TRANSACTIONS.filter(
-    (t) => t.type === "SALE" && t.status === "COMPLETED"
+    (transaction) =>
+      transaction.type === "SALE" &&
+      transaction.status === "COMPLETED"
   );
-  const totalRevenue = completedSales.reduce((s, t) => s + t.netAmount, 0);
+
+  const totalRevenue = completedSales.reduce(
+    (sum, transaction) => sum + transaction.netAmount,
+    0
+  );
+
+  const now = new Date();
 
   const thisMonth = completedSales
-    .filter((t) => {
-      const d = new Date(t.createdAt);
-      const now = new Date();
+    .filter((transaction) => {
+      const date = new Date(transaction.createdAt);
+
       return (
-        d.getMonth() === now.getMonth() &&
-        d.getFullYear() === now.getFullYear()
+        date.getMonth() === now.getMonth() &&
+        date.getFullYear() === now.getFullYear()
       );
     })
-    .reduce((s, t) => s + t.netAmount, 0);
+    .reduce((sum, transaction) => sum + transaction.netAmount, 0);
 
-  const pending = MOCK_TRANSACTIONS.filter(
-    (t) => t.status === "PENDING"
-  ).reduce((s, t) => s + t.netAmount, 0);
+  const pending = MOCK_TRANSACTIONS
+    .filter((transaction) => transaction.status === "PENDING")
+    .reduce((sum, transaction) => sum + transaction.netAmount, 0);
 
-  const refunded = MOCK_TRANSACTIONS.filter(
-    (t) => t.type === "REFUND"
-  ).reduce((s, t) => s + Math.abs(t.netAmount), 0);
+  const refunded = MOCK_TRANSACTIONS
+    .filter((transaction) => transaction.type === "REFUND")
+    .reduce(
+      (sum, transaction) => sum + Math.abs(transaction.netAmount),
+      0
+    );
+
+  const completedCount = MOCK_TRANSACTIONS.filter(
+    (transaction) => transaction.status === "COMPLETED"
+  ).length;
+
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("ALL");
+    setTypeFilter("ALL");
+  };
+
+  const hasActiveFilters =
+    search.trim() !== "" ||
+    statusFilter !== "ALL" ||
+    typeFilter !== "ALL";
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
-          Transactions
-        </h1>
-        <p className="text-neutral-600 mt-1 text-sm">
-          Every payment, refund, and payout
-        </p>
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryCard
-          label="Total Revenue"
-          value={money(totalRevenue)}
-          accent="text-green-600"
-        />
-        <SummaryCard
-          label="This Month"
-          value={money(thisMonth)}
-          accent="text-green-600"
-        />
-        <SummaryCard
-          label="Pending"
-          value={money(pending)}
-          accent="text-yellow-600"
-        />
-        <SummaryCard
-          label="Refunded"
-          value={money(refunded)}
-          accent="text-orange-600"
-        />
-      </div>
-
-      {/* Filters */}
-      <div className="space-y-3">
-        {/* Search */}
-        <div className="relative">
-          <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-          <input
-            type="text"
-            placeholder="Search by reference, order, customer…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-white border border-neutral-200 rounded-xl pl-9 pr-3 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:border-neutral-900"
-          />
-        </div>
-
-        {/* Status filters */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {(
-            ["ALL", "COMPLETED", "PENDING", "FAILED", "REFUNDED"] as const
-          ).map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors border ${
-                statusFilter === s
-                  ? "bg-neutral-900 text-white border-neutral-900"
-                  : "bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-100"
-              }`}
-            >
-              {s === "ALL" ? "All statuses" : s.charAt(0) + s.slice(1).toLowerCase()}
-            </button>
-          ))}
-        </div>
-
-        {/* Type filters */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {(["ALL", "SALE", "REFUND", "PAYOUT"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTypeFilter(t)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors border ${
-                typeFilter === t
-                  ? "bg-neutral-900 text-white border-neutral-900"
-                  : "bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-100"
-              }`}
-            >
-              {t === "ALL" ? "All types" : typeLabel(t)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Empty */}
-      {filtered.length === 0 && (
-        <div className="bg-white border border-neutral-200 rounded-2xl p-12 text-center">
-          <div className="w-14 h-14 rounded-full bg-neutral-100 flex items-center justify-center mx-auto mb-4">
-            <FunnelIcon className="h-6 w-6 text-neutral-400" />
+    <div className="mx-auto max-w-7xl space-y-7 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      {/* Page heading */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-neutral-400">
+            <WalletIcon className="h-4 w-4" />
+            Finance
           </div>
-          <h3 className="text-base font-semibold text-neutral-900">
-            No transactions match your filters
-          </h3>
-          <p className="text-sm text-neutral-500 mt-1">
-            Try a different search or clear the filters.
+
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-950 sm:text-3xl">
+            Transactions
+          </h1>
+
+          <p className="mt-1.5 text-sm text-neutral-500">
+            Monitor payments, refunds, fees and payouts.
           </p>
         </div>
-      )}
 
-      {/* Table */}
-      {filtered.length > 0 && (
-        <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px]">
-              <thead>
-                <tr className="text-left text-[10px] text-neutral-500 uppercase tracking-wider border-b border-neutral-200 bg-neutral-50">
-                  <th className="px-4 py-3 font-medium">Description</th>
-                  <th className="px-4 py-3 font-medium hidden sm:table-cell">
-                    Reference
-                  </th>
-                  <th className="px-4 py-3 font-medium hidden md:table-cell">
-                    Date
-                  </th>
-                  <th className="px-4 py-3 font-medium text-right">Amount</th>
-                  <th className="px-4 py-3 font-medium text-right">Net</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((txn) => {
-                  const isCredit = txn.amount > 0;
-                  return (
-                    <tr
-                      key={txn.id}
-                      className="border-b border-neutral-100 last:border-0 hover:bg-neutral-50 transition-colors"
-                    >
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                              isCredit
-                                ? "bg-green-100 text-green-600"
-                                : "bg-red-100 text-red-600"
-                            }`}
-                          >
-                            {isCredit ? (
-                              <ArrowDownLeftIcon className="h-4 w-4" />
-                            ) : (
-                              <ArrowUpRightIcon className="h-4 w-4" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm text-neutral-900 truncate max-w-[240px]">
-                              {txn.description}
-                            </p>
-                            <p className="text-[10px] text-neutral-500">
-                              {typeLabel(txn.type)}
-                              {txn.customerName && ` · ${txn.customerName}`}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-xs font-mono text-neutral-500 hidden sm:table-cell">
-                        {txn.reference}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-neutral-500 hidden md:table-cell">
-                        {formatDate(txn.createdAt)}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-sm font-medium text-right ${
-                          isCredit ? "text-neutral-900" : "text-red-600"
-                        }`}
-                      >
-                        {money(txn.amount)}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-sm font-semibold text-right ${
-                          txn.netAmount >= 0 ? "text-green-700" : "text-red-700"
-                        }`}
-                      >
-                        {money(txn.netAmount)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadge(
-                            txn.status
-                          )}`}
-                        >
-                          {statusLabel(txn.status)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          onClick={() => openModal(txn)}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100 px-2.5 py-1.5 rounded-lg transition-colors"
-                        >
-                          <EyeIcon className="h-3.5 w-3.5" />
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        <div className="flex items-center gap-2 self-start rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 sm:self-auto">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <span className="text-xs font-medium text-neutral-600">
+            {MOCK_TRANSACTIONS.length} recorded transactions
+          </span>
         </div>
-      )}
+      </div>
 
-      {/* Detail modal */}
+      {/* Summary */}
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-neutral-900">
+            Financial overview
+          </h2>
+          <span className="text-[11px] text-neutral-400">
+            Based on available transaction records
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
+          <SummaryCard
+            label="Total revenue"
+            value={money(totalRevenue)}
+            description={`${completedCount} completed transactions`}
+            icon={<BanknotesIcon className="h-5 w-5" />}
+            accent="bg-emerald-50 text-emerald-700"
+          />
+
+          <SummaryCard
+            label="Revenue this month"
+            value={money(thisMonth)}
+            description="Completed sales this month"
+            icon={<ArrowTrendingUpIcon className="h-5 w-5" />}
+            accent="bg-neutral-100 text-neutral-700"
+          />
+
+          <SummaryCard
+            label="Pending payments"
+            value={money(pending)}
+            description="Awaiting transaction completion"
+            icon={<ClockIcon className="h-5 w-5" />}
+            accent="bg-amber-50 text-amber-700"
+          />
+
+          <SummaryCard
+            label="Refunded"
+            value={money(refunded)}
+            description="Total recorded refund value"
+            icon={<ReceiptRefundIcon className="h-5 w-5" />}
+            accent="bg-orange-50 text-orange-700"
+          />
+        </div>
+      </section>
+
+      {/* Transactions section */}
+      <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+        {/* Section heading */}
+        <div className="border-b border-neutral-200 px-4 py-5 sm:px-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-base font-bold text-neutral-950">
+                Transaction history
+              </h2>
+              <p className="mt-1 text-xs text-neutral-500">
+                Review and inspect individual financial records.
+              </p>
+            </div>
+
+            <div className="inline-flex items-center gap-2 text-xs text-neutral-500">
+              <FunnelIcon className="h-4 w-4" />
+              {filtered.length} of {MOCK_TRANSACTIONS.length} transactions
+            </div>
+          </div>
+
+          {/* Search */}
+          <div className="relative mt-5">
+            <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+
+            <input
+              type="text"
+              placeholder="Search reference, order, customer or description..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="w-full rounded-xl border border-neutral-200 bg-neutral-50 py-3 pl-10 pr-10 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:ring-2 focus:ring-neutral-900/10"
+            />
+
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-neutral-400 hover:bg-neutral-200 hover:text-neutral-900"
+                aria-label="Clear search"
+              >
+                <XMarkIcon className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Status filters */}
+          <div className="mt-5 space-y-3">
+            <div>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                Payment status
+              </p>
+
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {(
+                  [
+                    "ALL",
+                    "COMPLETED",
+                    "PENDING",
+                    "FAILED",
+                    "REFUNDED",
+                  ] as const
+                ).map((status) => (
+                  <FilterButton
+                    key={status}
+                    active={statusFilter === status}
+                    onClick={() => setStatusFilter(status)}
+                  >
+                    {status === "ALL"
+                      ? "All statuses"
+                      : statusLabel(
+                          status as Transaction["status"]
+                        )}
+                  </FilterButton>
+                ))}
+              </div>
+            </div>
+
+            {/* Type filters */}
+            <div>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                Transaction type
+              </p>
+
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {(
+                  ["ALL", "SALE", "REFUND", "PAYOUT"] as const
+                ).map((type) => (
+                  <FilterButton
+                    key={type}
+                    active={typeFilter === type}
+                    onClick={() => setTypeFilter(type)}
+                  >
+                    {type === "ALL" ? "All types" : typeLabel(type)}
+                  </FilterButton>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {hasActiveFilters && (
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-neutral-100 pt-3">
+              <p className="text-xs text-neutral-500">
+                Filters are currently applied.
+              </p>
+
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-700 transition hover:text-neutral-950"
+              >
+                <ArrowPathIcon className="h-3.5 w-3.5" />
+                Clear filters
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Empty state */}
+        {filtered.length === 0 && (
+          <div className="px-5 py-16 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-100">
+              <FunnelIcon className="h-6 w-6 text-neutral-400" />
+            </div>
+
+            <h3 className="mt-4 text-base font-semibold text-neutral-900">
+              No transactions found
+            </h3>
+
+            <p className="mx-auto mt-1 max-w-sm text-sm text-neutral-500">
+              No transactions match your current search or filters. Try
+              changing your search criteria.
+            </p>
+
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-neutral-950 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-neutral-800"
+            >
+              <ArrowPathIcon className="h-3.5 w-3.5" />
+              Clear all filters
+            </button>
+          </div>
+        )}
+
+        {/* Mobile transaction cards */}
+        {filtered.length > 0 && (
+          <>
+            <div className="space-y-3 bg-neutral-50/60 p-3 md:hidden">
+              {filtered.map((transaction) => (
+                <MobileTransactionCard
+                  key={transaction.id}
+                  transaction={transaction}
+                  onView={() => openModal(transaction)}
+                />
+              ))}
+            </div>
+
+            {/* Desktop transaction table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[850px]">
+                <thead>
+                  <tr className="border-b border-neutral-200 bg-neutral-50 text-left text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                    <th className="px-5 py-4">Transaction</th>
+                    <th className="hidden px-5 py-4 sm:table-cell">
+                      Reference
+                    </th>
+                    <th className="hidden px-5 py-4 md:table-cell">
+                      Date
+                    </th>
+                    <th className="px-5 py-4 text-right">Amount</th>
+                    <th className="hidden px-5 py-4 text-right lg:table-cell">
+                      Net amount
+                    </th>
+                    <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4 text-right">Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {filtered.map((transaction) => (
+                    <TransactionRow
+                      key={transaction.id}
+                      transaction={transaction}
+                      onView={() => openModal(transaction)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {/* Footer */}
+        {filtered.length > 0 && (
+          <div className="flex flex-col justify-between gap-2 border-t border-neutral-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:px-6">
+            <p className="text-xs text-neutral-500">
+              Showing{" "}
+              <span className="font-semibold text-neutral-900">
+                {filtered.length}
+              </span>{" "}
+              {filtered.length === 1 ? "transaction" : "transactions"}
+            </p>
+
+            <p className="text-xs text-neutral-400">
+              Select a transaction to view its full details.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Transaction details */}
       <TransactionDetailModal
         transaction={selected}
         isOpen={modalOpen}
         onClose={closeModal}
       />
-    </div>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: string;
-  accent: string;
-}) {
-  return (
-    <div className="bg-white border border-neutral-200 rounded-2xl p-4 sm:p-5">
-      <p className="text-[10px] text-neutral-500 uppercase tracking-wider font-medium">
-        {label}
-      </p>
-      <p className={`text-lg sm:text-xl font-bold mt-2 truncate ${accent}`}>
-        {value}
-      </p>
     </div>
   );
 }

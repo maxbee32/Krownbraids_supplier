@@ -1,12 +1,20 @@
-// components/auth/LoginForm.tsx
+
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
-import { Eye, EyeOff, AlertCircle, CheckCircle } from "lucide-react";
+
+import {
+  Eye,
+  EyeOff,
+  AlertCircle,
+  CheckCircle2,
+  ShieldCheck,
+  ArrowRight,
+} from "lucide-react";
 
 const STORAGE_KEYS = {
   token: "adminToken",
@@ -32,16 +40,25 @@ export function LoginForm() {
     const reason = searchParams.get("reason");
     const emailParam = searchParams.get("email");
 
+    setError("");
+    setSuccess("");
+
     if (verified === "true") {
-      setSuccess("Email verified successfully. Please sign in to continue.");
+      setSuccess(
+        "Email verified successfully. Please sign in to continue."
+      );
     } else if (registered === "true") {
-      setSuccess("Account created. Please sign in to continue.");
+      setSuccess(
+        "Account created. Please sign in to continue."
+      );
     } else if (reset === "true") {
       setSuccess(
         "Password reset successful. Please sign in with your new password."
       );
     } else if (reason === "expired") {
-      setError("Your session has expired. Please sign in again.");
+      setError(
+        "Your session has expired. Please sign in again."
+      );
     } else if (reason === "missing") {
       setError("Please sign in to continue.");
     } else if (reason === "signed-out") {
@@ -53,45 +70,58 @@ export function LoginForm() {
     }
   }, [searchParams]);
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     setIsLoading(true);
     setError("");
     setSuccess("");
 
     const formData = new FormData(e.currentTarget);
+
     const email = (formData.get("email") as string).trim();
     const password = formData.get("password") as string;
 
     try {
-      // ─────────────────────────────────────────
-      // STEP 1: Login to get JWT
-      // ─────────────────────────────────────────
+      // STEP 1: Authenticate and retrieve JWT
       const loginResponse = await fetch("/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+        }),
       });
 
       const loginData = await loginResponse.json().catch(() => ({}));
 
       if (!loginResponse.ok) {
-        setError(loginData.message || "Invalid email or password");
+        setError(
+          loginData.message || "Invalid email or password."
+        );
         return;
       }
 
       const token = loginData.token;
+
       if (!token) {
-        setError("Login failed. No token received.");
+        setError("Login failed. No authentication token received.");
         return;
       }
 
-      // Persist session
+      // STEP 2: Persist session
       localStorage.setItem(STORAGE_KEYS.token, token);
 
       const supplierId = loginData.supplierId || loginData.userId;
+
       if (supplierId) {
-        localStorage.setItem(STORAGE_KEYS.userId, String(supplierId));
+        localStorage.setItem(
+          STORAGE_KEYS.userId,
+          String(supplierId)
+        );
+
         localStorage.setItem(
           STORAGE_KEYS.supplierData,
           JSON.stringify({
@@ -104,49 +134,56 @@ export function LoginForm() {
       }
 
       if (loginData.role) {
-        localStorage.setItem(STORAGE_KEYS.userRole, loginData.role);
+        localStorage.setItem(
+          STORAGE_KEYS.userRole,
+          loginData.role
+        );
       }
 
-      // ─────────────────────────────────────────
-      // STEP 2: Fetch onboarding status
-      // ─────────────────────────────────────────
+      // STEP 3: Fetch onboarding status
       let statusData: {
-        data?: { onboardingCompleted?: boolean; status?: string };
+        data?: {
+          onboardingCompleted?: boolean;
+          status?: string;
+        };
       } | null = null;
 
       try {
-        const statusResponse = await fetch("/api/auth/onboarding/status", {
-          method: "GET",
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const statusResponse = await fetch(
+          "/api/auth/onboarding/status",
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
 
         if (statusResponse.ok) {
-          statusData = await statusResponse.json().catch(() => null);
+          statusData = await statusResponse
+            .json()
+            .catch(() => null);
         }
       } catch {
-        // Swallow — fall through to /onboarding
+        // Continue to onboarding if status cannot be retrieved.
       }
 
-      // ─────────────────────────────────────────
-      // STEP 3: Route based on onboarding state
-      // ─────────────────────────────────────────
+      // STEP 4: Route according to onboarding status
       const status = statusData?.data;
 
-      // No business row yet → fresh account
+      // No business record yet
       if (!status) {
         router.replace("/onboarding");
         return;
       }
 
-      // Onboarding started but not complete → resume
+      // Onboarding is incomplete
       if (!status.onboardingCompleted) {
         router.replace("/onboarding");
         return;
       }
 
-      // Onboarding complete → route by review status.
-      // IMPORTANT: only go to /dashboard for approved accounts.
-      // Every other state has an explicit destination.
+      // Onboarding is complete: check account review status
       switch (status.status) {
         case "PAYMENT_CONFIRMED":
         case "PENDING_APPROVAL":
@@ -168,7 +205,6 @@ export function LoginForm() {
           router.replace("/dashboard");
           return;
 
-        // In-progress states → back to onboarding
         case "IN_PROGRESS":
         case "BUSINESS":
         case "PLAN":
@@ -177,111 +213,184 @@ export function LoginForm() {
           return;
 
         default:
-          // Unknown or undefined status — safest is onboarding.
-          // The onboarding bootstrap will re-check and route correctly.
           router.replace("/onboarding");
           return;
       }
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(
+        "Something went wrong while signing in. Please try again."
+      );
     } finally {
       setIsLoading(false);
     }
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6" noValidate={false}>
-      {success && (
-        <div
-          role="status"
-          className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700"
-        >
-          <CheckCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-          <span>{success}</span>
+    <div className="w-full">
+      {/* Introduction */}
+      <div className="mb-7">
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-600">
+            Supplier portal
+          </span>
         </div>
-      )}
 
-      <Input
-        key={prefillEmail}
-        type="email"
-        name="email"
-        placeholder="Email address"
-        required
-        icon="mail"
-        label="Email Address"
-        defaultValue={prefillEmail}
-        autoComplete="email"
-        inputMode="email"
-        autoCapitalize="none"
-        spellCheck={false}
-      />
+        <h2 className="text-2xl font-semibold tracking-tight text-neutral-950">
+          Sign in to your account
+        </h2>
 
-      <div className="relative">
-        <Input
-          type={showPassword ? "text" : "password"}
-          name="password"
-          placeholder="Enter your password"
-          required
-          icon="lock"
-          label="Password"
-          autoComplete="current-password"
-        />
-        <button
-          type="button"
-          onClick={() => setShowPassword((v) => !v)}
-          className="absolute right-3 top-9 text-neutral-400 transition-colors hover:text-neutral-600"
-          aria-label={showPassword ? "Hide password" : "Show password"}
-          aria-pressed={showPassword}
-          tabIndex={0}
-        >
-          {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-        </button>
+        <p className="mt-2 text-sm leading-6 text-neutral-500">
+          Welcome back. Enter your details to access your supplier dashboard.
+        </p>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            name="remember"
-            className="h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
-          />
-          <span className="text-sm text-neutral-600">Remember me</span>
-        </label>
-        <Link
-          href="/forgot-password"
-          className="text-sm text-neutral-600 transition-colors hover:text-neutral-900 sm:text-right"
-        >
-          Forgot password?
-        </Link>
-      </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      <Button
-        type="submit"
-        className="w-full justify-center"
-        isLoading={isLoading}
+      <form
+        onSubmit={onSubmit}
+        className="space-y-5"
+        noValidate={false}
       >
-        {isLoading ? "Signing in..." : "Sign In"}
-      </Button>
+        {/* Success message */}
+        {success && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"
+          >
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
 
-      <div className="text-center text-sm text-neutral-600">
-        Don&apos;t have an account?{" "}
-        <Link
-          href="/signup"
-          className="font-semibold text-neutral-900 transition-colors hover:underline"
+            <p className="leading-5">{success}</p>
+          </div>
+        )}
+
+        {/* Email */}
+        <Input
+          key={prefillEmail}
+          type="email"
+          name="email"
+          placeholder="you@company.com"
+          required
+          icon="mail"
+          label="Email address"
+          defaultValue={prefillEmail}
+          autoComplete="email"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+
+        {/* Password */}
+        <div className="relative">
+          <Input
+            type={showPassword ? "text" : "password"}
+            name="password"
+            placeholder="Enter your password"
+            required
+            icon="lock"
+            label="Password"
+            autoComplete="current-password"
+          />
+
+          <button
+            type="button"
+            onClick={() =>
+              setShowPassword((previous) => !previous)
+            }
+            className="absolute right-3 top-[38px] rounded-md p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-300"
+            aria-label={
+              showPassword ? "Hide password" : "Show password"
+            }
+            aria-pressed={showPassword}
+          >
+            {showPassword ? (
+              <EyeOff size={18} />
+            ) : (
+              <Eye size={18} />
+            )}
+          </button>
+        </div>
+
+        {/* Remember me and forgot password */}
+        <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+          <label className="flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              name="remember"
+              className="h-4 w-4 cursor-pointer rounded border-neutral-300 accent-neutral-950 focus:ring-2 focus:ring-neutral-400"
+            />
+
+            <span className="text-sm text-neutral-600">
+              Remember me
+            </span>
+          </label>
+
+          <Link
+            href="/forgot-password"
+            className="text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950 hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
+
+        {/* Error message */}
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+
+            <div>
+              <p className="font-semibold">
+                Unable to sign in
+              </p>
+
+              <p className="mt-1 leading-5">{error}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Submit button */}
+        <Button
+          type="submit"
+          className="group w-full justify-center !rounded-xl !py-3.5 !text-sm !font-semibold"
+          isLoading={isLoading}
         >
-          Sign up
-        </Link>
+          {isLoading ? (
+            "Signing you in..."
+          ) : (
+            <>
+              Sign in to your account
+
+              <ArrowRight
+                size={17}
+                className="ml-2 transition-transform group-hover:translate-x-1"
+              />
+            </>
+          )}
+        </Button>
+
+        {/* Security information */}
+        <div className="flex items-center justify-center gap-2 pt-1 text-xs text-neutral-400">
+          <ShieldCheck size={15} />
+
+          <span>Secure access to your supplier workspace</span>
+        </div>
+      </form>
+
+      {/* Signup link */}
+      <div className="mt-7 border-t border-neutral-100 pt-6 text-center">
+        <p className="text-sm text-neutral-500">
+          Don&apos;t have a supplier account?{" "}
+
+          <Link
+            href="/signup"
+            className="font-semibold text-neutral-950 transition-colors hover:text-amber-700"
+          >
+            Create an account
+          </Link>
+        </p>
       </div>
-    </form>
+    </div>
   );
 }
