@@ -230,7 +230,8 @@ export default function OnboardingPage() {
   }, [router, resolveSupplierId]);
 
   useEffect(() => {
-    bootstrapOnboarding();
+    const pending = window.setTimeout(bootstrapOnboarding, 0);
+    return () => window.clearTimeout(pending);
   }, [bootstrapOnboarding]);
 
   // ─────────────────────────────────────────────

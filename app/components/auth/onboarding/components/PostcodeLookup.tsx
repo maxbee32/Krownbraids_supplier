@@ -75,7 +75,7 @@ export function PostcodeLookup({
         return;
       }
 
-      const options: PostcodeAddress[] = results.map((r: any) => ({
+      const options: PostcodeAddress[] = results.map((r: Partial<PostcodeAddress>) => ({
         line_1: r.line_1 || "",
         line_2: r.line_2 || "",
         post_town: r.post_town || "",

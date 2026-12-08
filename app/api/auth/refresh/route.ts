@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND_URL =
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice/api/v1/auth/refresh";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth/refresh`;
 
 export async function POST(request: NextRequest) {
   try {
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(data, { status: res.status });
   } catch (error) {
-    console.error("Refresh proxy error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { success: false, message: "Internal server error" },
       { status: 500 }

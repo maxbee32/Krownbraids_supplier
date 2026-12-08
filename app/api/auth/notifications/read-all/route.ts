@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 const NOTIFICATION_SERVICE_URL =
   process.env.NOTIFICATION_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/nservice";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/nservice`;
 
 export async function PATCH(request: Request) {
   const auth = request.headers.get("authorization");

@@ -12,15 +12,11 @@ export interface RevenueSummary {
 
 export function useRevenue(token: string | null) {
   const [summary, setSummary] = useState<RevenueSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [completedToken, setCompletedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!token) {
-      setSummary(null);
-      setLoading(false);
-      return;
-    }
+    if (!token) return;
 
     let cancelled = false;
 
@@ -39,14 +35,18 @@ export function useRevenue(token: string | null) {
         if (!res.ok || !data.success) {
           throw new Error(data.message || "Failed to load revenue");
         }
-        if (!cancelled) setSummary(data.data);
+        if (!cancelled) {
+          setSummary(data.data);
+          setError(null);
+        }
       } catch (err) {
         if (!cancelled) {
+          setSummary(null);
           console.error("Revenue load error:", err);
           setError(err instanceof Error ? err.message : "Failed to load");
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setCompletedToken(token);
       }
     };
 
@@ -56,5 +56,7 @@ export function useRevenue(token: string | null) {
     };
   }, [token]);
 
-  return { summary, loading, error };
+  return token && completedToken === token
+    ? { summary, loading: false, error }
+    : { summary: null, loading: Boolean(token), error: null };
 }

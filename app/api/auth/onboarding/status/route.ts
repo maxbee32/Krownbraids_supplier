@@ -2,12 +2,11 @@
 import { NextResponse } from "next/server";
 
 const BACKEND_URL =
-  process.env.BACKEND_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice/api/v1/auth";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth`;
 
 export async function GET(request: Request) {
   try {
-    console.log("=== Onboarding Status API Route ===");
+    ;
 
     const authHeader = request.headers.get("authorization");
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -18,7 +17,7 @@ export async function GET(request: Request) {
     }
 
     const backendUrl = `${BACKEND_URL}/suppliers/onboarding/status`;
-    console.log("Calling backend:", backendUrl);
+    ;
 
     const response = await fetch(backendUrl, {
       method: "GET",
@@ -30,7 +29,7 @@ export async function GET(request: Request) {
     });
 
     const rawResponse = await response.text();
-    console.log("Backend status:", response.status);
+    ;
 
     let data;
     try {
@@ -48,7 +47,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    console.error("Onboarding status API error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }

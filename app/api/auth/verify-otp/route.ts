@@ -2,14 +2,13 @@
 import { NextResponse } from "next/server";
 
 const BACKEND_URL =
-  process.env.BACKEND_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice/api/v1/auth";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth`;
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    console.log("=== Supplier Verify OTP API Route ===");
+    ;
 
     // ✅ Only validate OTP — email comes from the JWT token
     if (!body.otp) {
@@ -21,7 +20,7 @@ export async function POST(request: Request) {
 
     // ✅ Get the Authorization header from the incoming request
     const authHeader = request.headers.get("authorization");
-    console.log("Auth header present:", !!authHeader);
+    ;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return NextResponse.json(
@@ -32,7 +31,7 @@ export async function POST(request: Request) {
 
     // ✅ Call your supplier-service verify-otp endpoint
     const backendUrl = `${BACKEND_URL}/suppliers/verify-otp`;
-    console.log("Calling backend:", backendUrl);
+    ;
 
     const response = await fetch(backendUrl, {
       method: "POST",
@@ -49,8 +48,8 @@ export async function POST(request: Request) {
     });
 
     const rawResponse = await response.text();
-    console.log("Backend status:", response.status);
-    console.log("Raw backend response:", rawResponse);
+    ;
+    ;
 
     let data;
     try {
@@ -77,7 +76,7 @@ export async function POST(request: Request) {
       { status: 200 }
     );
   } catch (error) {
-    console.error("Supplier verify OTP API error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }

@@ -289,7 +289,7 @@ export default function PayoutsPage() {
                 </h3>
 
                 <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500">
-                  You haven't connected a bank account for supplier
+                  You haven&apos;t connected a bank account for supplier
                   payouts yet. Add your account details to get started.
                 </p>
 
@@ -615,7 +615,7 @@ export default function PayoutsPage() {
           <InformationCircleIcon className="mt-0.5 h-4 w-4 flex-shrink-0" />
           <p>
             Payout availability, processing times, fees and supported
-            currencies depend on the payment provider and the supplier's
+            currencies depend on the payment provider and the supplier&apos;s
             bank country.
           </p>
         </div>

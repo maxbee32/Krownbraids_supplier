@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 
 const BACKEND_URL =
-  process.env.BACKEND_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice/api/v1/auth";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth`;
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    console.log("=== Supplier Register API Route ===");
+    ;
 
     // Validate required fields
     if (
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
 
     // ✅ Call your auth-service supplier register endpoint
     const backendUrl = `${BACKEND_URL}/suppliers/register`;
-    console.log("Calling backend:", backendUrl);
+    ;
 
     const response = await fetch(backendUrl, {
       method: "POST",
@@ -45,8 +44,8 @@ export async function POST(request: Request) {
     });
 
     const rawResponse = await response.text();
-    console.log("Backend status:", response.status);
-    console.log("Raw backend response:", rawResponse);
+    ;
+    ;
 
     let data;
     try {
@@ -80,7 +79,7 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("Supplier register API error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }

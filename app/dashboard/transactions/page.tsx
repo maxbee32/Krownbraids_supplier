@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   MagnifyingGlassIcon,
   EyeIcon,
@@ -19,7 +19,6 @@ import {
 } from "@heroicons/react/24/outline";
 
 import {
-  MOCK_TRANSACTIONS,
   type Transaction,
 } from "./mockTransactions";
 
@@ -64,9 +63,8 @@ function formatDateTime(value: string | null): string {
   }
 }
 
-function money(value: number): string {
-  const sign = value < 0 ? "-" : "";
-  return `${sign}£${Math.abs(value).toFixed(2)}`;
+function money(value: number, currency: string): string {
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(value);
 }
 
 function statusBadge(status: Transaction["status"]): string {
@@ -267,7 +265,7 @@ function TransactionRow({
             isCredit ? "text-neutral-900" : "text-red-600"
           }`}
         >
-          {money(transaction.amount)}
+          {money(transaction.amount, transaction.currency)}
         </span>
       </td>
 
@@ -279,7 +277,7 @@ function TransactionRow({
               : "text-red-700"
           }`}
         >
-          {money(transaction.netAmount)}
+          {money(transaction.netAmount, transaction.currency)}
         </span>
       </td>
 
@@ -344,7 +342,7 @@ function MobileTransactionCard({
             isCredit ? "text-neutral-900" : "text-red-600"
           }`}
         >
-          {money(transaction.amount)}
+          {money(transaction.amount, transaction.currency)}
         </span>
       </div>
 
@@ -380,7 +378,7 @@ function MobileTransactionCard({
                 : "text-red-700"
             }`}
           >
-            {money(transaction.netAmount)}
+            {money(transaction.netAmount, transaction.currency)}
           </p>
         </div>
 
@@ -396,6 +394,19 @@ function MobileTransactionCard({
     </div>
   );
 }
+
+type FinanceRow = {
+  id: number; orderNumber: string; status: string; currency: string;
+  gross: number; commission: number; allocatedToSupplier: number;
+  createdAt: string; paidAt: string | null; refundedAt: string | null;
+};
+type FinanceReport = {
+  transactions: FinanceRow[];
+  totalPages: number;
+  totalElements: number;
+  paid: { gross: number; commission: number; allocatedToSupplier: number; count: number };
+  pending: { gross: number; commission: number; allocatedToSupplier: number; count: number };
+};
 
 export default function TransactionsPage() {
   const [search, setSearch] = useState("");
@@ -414,10 +425,50 @@ export default function TransactionsPage() {
     setTimeout(() => setSelected(null), 200);
   };
 
+  const [page, setPage] = useState(0);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [currency, setCurrency] = useState("GBP");
+  const dates = new URLSearchParams({ currency, page: String(page) });
+  if (from) dates.set("from", from);
+  if (to) dates.set("to", to);
+  const requestKey = `/api/auth/transactions?${dates}`;
+  const [loaded, setLoaded] = useState<{ key: string; report?: FinanceReport; error?: string }>();
+  const report = loaded?.key === requestKey ? loaded.report : undefined;
+  const error = loaded?.key === requestKey ? loaded.error : undefined;
+
+  useEffect(() => {
+    const abort = new AbortController();
+    const token = localStorage.getItem("adminToken");
+    const load = async () => {
+      try {
+        if (!token) throw new Error("Sign in to view financial records.");
+        const response = await fetch(requestKey, { headers: { Authorization: `Bearer ${token}` }, signal: abort.signal });
+        if (!response.ok) throw new Error(response.status === 401 || response.status === 403
+          ? "You are not authorized to view these records." : "Could not load financial records.");
+        const report: FinanceReport = await response.json();
+        if (!abort.signal.aborted) setLoaded({ key: requestKey, report });
+      } catch (error) {
+        if (!abort.signal.aborted) setLoaded({ key: requestKey, error: error instanceof Error ? error.message : "Request failed." });
+      }
+    };
+    void load();
+    return () => abort.abort();
+  }, [requestKey]);
+
+  const transactions = useMemo<Transaction[]>(() => (report?.transactions ?? []).map(row => ({
+    id: String(row.id), reference: row.orderNumber, orderId: row.orderNumber,
+    description: "Marketplace order", type: "SALE", currency: row.currency,
+    status: row.status === "REFUNDED" ? "REFUNDED" : row.status === "CANCELLED" ? "FAILED"
+      : row.paidAt ? "COMPLETED" : "PENDING",
+    amount: row.gross, fee: row.commission, netAmount: row.allocatedToSupplier,
+    paymentMethod: "Unavailable", customerName: null, createdAt: row.createdAt,
+    completedAt: row.refundedAt ?? row.paidAt,
+  })), [report]);
   const filtered = useMemo(() => {
     const query = search.toLowerCase().trim();
 
-    return MOCK_TRANSACTIONS.filter((transaction) => {
+    return transactions.filter((transaction) => {
       const matchesStatus =
         statusFilter === "ALL" ||
         transaction.status === statusFilter;
@@ -435,47 +486,7 @@ export default function TransactionsPage() {
 
       return matchesStatus && matchesType && matchesSearch;
     });
-  }, [search, statusFilter, typeFilter]);
-
-  // Completed sales only: excludes refunds, pending transactions and fees.
-  const completedSales = MOCK_TRANSACTIONS.filter(
-    (transaction) =>
-      transaction.type === "SALE" &&
-      transaction.status === "COMPLETED"
-  );
-
-  const totalRevenue = completedSales.reduce(
-    (sum, transaction) => sum + transaction.netAmount,
-    0
-  );
-
-  const now = new Date();
-
-  const thisMonth = completedSales
-    .filter((transaction) => {
-      const date = new Date(transaction.createdAt);
-
-      return (
-        date.getMonth() === now.getMonth() &&
-        date.getFullYear() === now.getFullYear()
-      );
-    })
-    .reduce((sum, transaction) => sum + transaction.netAmount, 0);
-
-  const pending = MOCK_TRANSACTIONS
-    .filter((transaction) => transaction.status === "PENDING")
-    .reduce((sum, transaction) => sum + transaction.netAmount, 0);
-
-  const refunded = MOCK_TRANSACTIONS
-    .filter((transaction) => transaction.type === "REFUND")
-    .reduce(
-      (sum, transaction) => sum + Math.abs(transaction.netAmount),
-      0
-    );
-
-  const completedCount = MOCK_TRANSACTIONS.filter(
-    (transaction) => transaction.status === "COMPLETED"
-  ).length;
+  }, [search, statusFilter, typeFilter, transactions]);
 
   const clearFilters = () => {
     setSearch("");
@@ -503,18 +514,26 @@ export default function TransactionsPage() {
           </h1>
 
           <p className="mt-1.5 text-sm text-neutral-500">
-            Monitor payments, refunds, fees and payouts.
+            Marketplace order payments and commissions in the selected currency. Bank settlement and refund amounts are unavailable.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 sm:self-auto">
           <span className="h-2 w-2 rounded-full bg-emerald-500" />
           <span className="text-xs font-medium text-neutral-600">
-            {MOCK_TRANSACTIONS.length} recorded transactions
+            {report?.totalElements ?? 0} recorded orders
           </span>
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-4 text-sm">
+        <label>Currency <select value={currency} onChange={event => { setCurrency(event.target.value); setPage(0); }}>
+          {["GBP", "USD", "EUR"].map(value => <option key={value}>{value}</option>)}
+        </select></label>
+        <label>From <input type="date" value={from} onChange={event => { setFrom(event.target.value); setPage(0); }} /></label>
+        <label>Before <input type="date" value={to} onChange={event => { setTo(event.target.value); setPage(0); }} /></label>
+      </div>
+      <p role="status">{error ?? (!report ? "Loading transactions?" : report.totalElements === 0 ? "No orders for this period." : "")}</p>
       {/* Summary */}
       <section>
         <div className="mb-3 flex items-center justify-between">
@@ -528,24 +547,24 @@ export default function TransactionsPage() {
 
         <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
           <SummaryCard
-            label="Total revenue"
-            value={money(totalRevenue)}
-            description={`${completedCount} completed transactions`}
+            label="Allocated revenue"
+            value={report ? money(report.paid.allocatedToSupplier, currency) : "?"}
+            description={`${report?.paid.count ?? 0} completed transactions`}
             icon={<BanknotesIcon className="h-5 w-5" />}
             accent="bg-emerald-50 text-emerald-700"
           />
 
           <SummaryCard
-            label="Revenue this month"
-            value={money(thisMonth)}
-            description="Completed sales this month"
+            label="Platform commission"
+            value={report ? money(report.paid.commission, currency) : "?"}
+            description="On paid orders in this period"
             icon={<ArrowTrendingUpIcon className="h-5 w-5" />}
             accent="bg-neutral-100 text-neutral-700"
           />
 
           <SummaryCard
             label="Pending payments"
-            value={money(pending)}
+            value={report ? money(report.pending.gross, currency) : "?"}
             description="Awaiting transaction completion"
             icon={<ClockIcon className="h-5 w-5" />}
             accent="bg-amber-50 text-amber-700"
@@ -553,8 +572,8 @@ export default function TransactionsPage() {
 
           <SummaryCard
             label="Refunded"
-            value={money(refunded)}
-            description="Total recorded refund value"
+            value="Unavailable"
+            description="Refund statuses appear in order history"
             icon={<ReceiptRefundIcon className="h-5 w-5" />}
             accent="bg-orange-50 text-orange-700"
           />
@@ -577,7 +596,7 @@ export default function TransactionsPage() {
 
             <div className="inline-flex items-center gap-2 text-xs text-neutral-500">
               <FunnelIcon className="h-4 w-4" />
-              {filtered.length} of {MOCK_TRANSACTIONS.length} transactions
+              {filtered.length} of {transactions.length} transactions
             </div>
           </div>
 
@@ -770,6 +789,11 @@ export default function TransactionsPage() {
         )}
       </section>
 
+          <div className="flex items-center justify-end gap-3 text-sm">
+            <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
+            <span>Page {page + 1} of {Math.max(1, report?.totalPages ?? 1)}</span>
+            <button type="button" disabled={page + 1 >= (report?.totalPages ?? 0)} onClick={() => setPage(page + 1)}>Next</button>
+          </div>
       {/* Transaction details */}
       <TransactionDetailModal
         transaction={selected}

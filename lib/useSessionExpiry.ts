@@ -96,7 +96,8 @@ export function useSessionExpiry() {
 
   useEffect(() => {
     if (isPublicRoute) return;
-    refresh();
+    const pending = window.requestAnimationFrame(refresh);
+    return () => window.cancelAnimationFrame(pending);
   }, [refresh, isPublicRoute]);
 
   useEffect(() => {

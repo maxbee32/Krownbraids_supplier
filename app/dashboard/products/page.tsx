@@ -236,7 +236,8 @@ export default function ProductsPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    const pending = window.setTimeout(load, 0);
+    return () => window.clearTimeout(pending);
   }, [load]);
 
   const handleDelete = async (id: string) => {

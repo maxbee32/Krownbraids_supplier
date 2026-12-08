@@ -329,7 +329,7 @@ export default function Home() {
                           Overview
                         </h3>
                         <p className="mt-1 text-[10px] text-neutral-400 sm:text-xs">
-                          Here's what's happening today
+                          Here&apos;s what&apos;s happening today
                         </p>
                       </div>
 
@@ -560,7 +560,7 @@ export default function Home() {
               </h2>
 
               <p className="mt-5 text-base leading-7 text-neutral-500">
-                Whether you're a wholesaler, distributor or manufacturer,
+                Whether you&apos;re a wholesaler, distributor or manufacturer,
                 KrownBraids gives you the tools to manage your business
                 with confidence.
               </p>

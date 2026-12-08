@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const PAYMENT_SERVICE_URL =
   process.env.PAYMENT_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/pservice";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`;
 
 export async function GET(
   request: NextRequest,
@@ -35,7 +35,7 @@ export async function GET(
       headers: { "Content-Type": "application/json" },
     });
   } catch (err) {
-    console.error("[supplier-order-detail] proxy error:", err);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { error: "Could not reach payment service" },
       { status: 502 }

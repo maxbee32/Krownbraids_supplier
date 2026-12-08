@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 const SUPPLIER_SERVICE_URL =
   process.env.SUPPLIER_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice/api/v1/auth";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth`;
 
 function authHeader(request: Request): string | null {
   const h = request.headers.get("authorization");
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(data, { status: res.status });
   } catch (err) {
-    console.error("Products GET error:", err);
+    console.error("Supplier API request issue");
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
 }
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(data, { status: res.status });
   } catch (err) {
-    console.error("Products POST error:", err);
+    console.error("Supplier API request issue");
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
 }

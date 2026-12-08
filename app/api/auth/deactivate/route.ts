@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 const SUPPLIER_SERVICE_URL =
   process.env.SUPPLIER_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice`;
 
 export async function POST(request: Request) {
   const auth = request.headers.get("authorization");

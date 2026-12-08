@@ -189,7 +189,11 @@ function InfoCard({
   );
 }
 
-export function OrderDetailDrawer({
+export function OrderDetailDrawer(props: Props) {
+  return <OrderDetailDrawerContent key={props.order?.reference} {...props} />;
+}
+
+function OrderDetailDrawerContent({
   order,
   isOpen,
   onClose,
@@ -198,12 +202,6 @@ export function OrderDetailDrawer({
   const [tracking, setTracking] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setTracking("");
-    setSubmitting(false);
-    setCopied(false);
-  }, [order?.reference]);
 
   useEffect(() => {
     if (!isOpen) return;

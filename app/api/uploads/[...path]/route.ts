@@ -3,7 +3,7 @@
 
 // const BACKEND_URL =
 //   process.env.SUPPLIER_SERVICE_URL ||
-//   "https://75e6-82-36-98-104.ngrok-free.app /supservice";
+//   `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""} /supservice`;
 
 // export async function GET(
 //   request: NextRequest,
@@ -53,7 +53,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND_URL =
   process.env.SUPPLIER_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice`;
 
 export async function GET(
   request: NextRequest,
@@ -81,7 +81,7 @@ export async function GET(
     }
 
     for (const url of candidates) {
-      console.log("[img] trying:", url);
+      ;
 
       const res = await fetch(url, {
         headers: {
@@ -91,7 +91,7 @@ export async function GET(
         cache: "no-store",
       });
 
-      console.log("[img] status:", res.status, url);
+      ;
 
       if (!res.ok) continue;
 
@@ -107,10 +107,10 @@ export async function GET(
       });
     }
 
-    console.error("[img] all candidates failed for path:", joined);
+    console.error("Supplier API request issue");
     return new NextResponse(null, { status: 404 });
   } catch (error) {
-    console.error("[img] proxy error:", error);
+    console.error("Supplier API request issue");
     return new NextResponse(null, { status: 500 });
   }
 }

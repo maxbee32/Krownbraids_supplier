@@ -132,12 +132,14 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("supplierData");
-      if (stored) setSupplier(JSON.parse(stored));
-    } catch {
-      // Ignore invalid stored supplier data.
-    }
+    const readProfile = () => {
+      try {
+        const stored = localStorage.getItem("supplierData");
+        if (stored) setSupplier(JSON.parse(stored));
+      } catch {
+        // Ignore invalid stored supplier data.
+      }
+    };
 
     const loadNotifs = async () => {
       const token = localStorage.getItem("adminToken");
@@ -173,7 +175,11 @@ export default function SettingsPage() {
       }
     };
 
-    loadNotifs();
+    const pending = window.setTimeout(() => {
+      readProfile();
+      void loadNotifs();
+    }, 0);
+    return () => window.clearTimeout(pending);
   }, []);
 
   const showAlert = (type: "success" | "error", message: string) => {

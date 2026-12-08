@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Input } from "../ui/Input";
@@ -24,51 +24,30 @@ const STORAGE_KEYS = {
 } as const;
 
 export function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
+  return <LoginFields key={searchParams.toString()} params={searchParams} />;
+}
+
+function LoginFields({ params }: { params: Pick<URLSearchParams, "get"> }) {
+  const router = useRouter();
+  const reason = params.get("reason");
+  const notice = params.get("verified") === "true"
+    ? "Email verified successfully. Please sign in to continue."
+    : params.get("registered") === "true"
+      ? "Account created. Please sign in to continue."
+      : params.get("reset") === "true"
+        ? "Password reset successful. Please sign in with your new password."
+        : reason === "signed-out" ? "You've been signed out." : "";
+  const initialError = notice ? "" : reason === "expired"
+    ? "Your session has expired. Please sign in again."
+    : reason === "missing" ? "Please sign in to continue." : "";
+
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [error, setError] = useState(initialError);
+  const [success, setSuccess] = useState(notice);
   const [showPassword, setShowPassword] = useState(false);
-  const [prefillEmail, setPrefillEmail] = useState("");
-
-  useEffect(() => {
-    const verified = searchParams.get("verified");
-    const registered = searchParams.get("registered");
-    const reset = searchParams.get("reset");
-    const reason = searchParams.get("reason");
-    const emailParam = searchParams.get("email");
-
-    setError("");
-    setSuccess("");
-
-    if (verified === "true") {
-      setSuccess(
-        "Email verified successfully. Please sign in to continue."
-      );
-    } else if (registered === "true") {
-      setSuccess(
-        "Account created. Please sign in to continue."
-      );
-    } else if (reset === "true") {
-      setSuccess(
-        "Password reset successful. Please sign in with your new password."
-      );
-    } else if (reason === "expired") {
-      setError(
-        "Your session has expired. Please sign in again."
-      );
-    } else if (reason === "missing") {
-      setError("Please sign in to continue.");
-    } else if (reason === "signed-out") {
-      setSuccess("You've been signed out.");
-    }
-
-    if (emailParam) {
-      setPrefillEmail(emailParam);
-    }
-  }, [searchParams]);
+  const prefillEmail = params.get("email") ?? "";
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

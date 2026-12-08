@@ -23,15 +23,11 @@ export function useSubscription(
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(
     null
   );
-  const [loading, setLoading] = useState(true);
+  const [completedToken, setCompletedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!token) {
-      setSubscription(null);
-      setLoading(false);
-      return;
-    }
+    if (!token) return;
 
     let cancelled = false;
 
@@ -60,6 +56,7 @@ export function useSubscription(
 
         if (cancelled) return;
 
+        setError(null);
         setSubscription({
           planName: data.data?.planName ?? null,
           billingCycle: data.data?.billingCycle ?? null,
@@ -70,10 +67,11 @@ export function useSubscription(
         });
       } catch (err) {
         if (cancelled) return;
+        setSubscription(null);
         console.error("Subscription load error:", err);
         setError(err instanceof Error ? err.message : "Failed to load");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setCompletedToken(token);
       }
     };
 
@@ -84,5 +82,7 @@ export function useSubscription(
     };
   }, [token]);
 
-  return { subscription, loading, error };
+  return token && completedToken === token
+    ? { subscription, loading: false, error }
+    : { subscription: null, loading: Boolean(token), error: null };
 }

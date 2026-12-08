@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 const PAYMENT_SERVICE_URL =
   process.env.PAYMENT_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/pservice";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`;
 
 export async function GET(
   request: Request,
@@ -21,7 +21,7 @@ export async function GET(
     }
 
     // Point to the new Stripe-aware endpoint
-    const backendUrl = `${PAYMENT_SERVICE_URL}/api/v1/auth/stripe/verify/${params.checkoutId}`;
+    const backendUrl = `${PAYMENT_SERVICE_URL}/api/v1/auth/stripe/verify/${encodeURIComponent(params.checkoutId)}`;
 
     const response = await fetch(backendUrl, {
       method: "GET",
@@ -49,7 +49,7 @@ export async function GET(
 
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    console.error("Payment verify error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }

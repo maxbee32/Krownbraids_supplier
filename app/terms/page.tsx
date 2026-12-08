@@ -53,11 +53,11 @@ const termsContent: { id: string; content: ReactNode }[] = [
           KrownBraids is operated by <strong>KrownBraids Ltd</strong>, a
           company registered in England and Wales (company number{" "}
           <strong>[Company number]</strong>), with its registered office at{" "}
-          <strong>[Registered office address]</strong> ("KrownBraids", "we",
-          "us" or "our").
+          <strong>[Registered office address]</strong> (&quot;KrownBraids&quot;, &quot;we&quot;,
+          &quot;us&quot; or &quot;our&quot;).
         </p>
         <p>
-          These Supplier Terms & Conditions ("Terms") govern your registration,
+          These Supplier Terms & Conditions (&quot;Terms&quot;) govern your registration,
           access to and use of the KrownBraids Supplier Platform.
         </p>
         <p>
@@ -389,7 +389,7 @@ const termsContent: { id: string; content: ReactNode }[] = [
           <li>Avoid misleading or unlawful non-refundable policies.</li>
         </ul>
         <p>
-          A supplier's internal returns policy cannot override a customer's
+          A supplier&apos;s internal returns policy cannot override a customer&apos;s
           statutory consumer rights.
         </p>
         <p>
@@ -629,11 +629,11 @@ const termsContent: { id: string; content: ReactNode }[] = [
           <li>Breaches of these Terms.</li>
           <li>Intellectual property infringement.</li>
           <li>Supplier negligence or misconduct.</li>
-          <li>Claims arising from the supplier's business operations.</li>
+          <li>Claims arising from the supplier&apos;s business operations.</li>
         </ul>
         <p>
           This indemnity applies only to the extent that the relevant claims
-          or losses arise from the supplier's acts, omissions or breach of
+          or losses arise from the supplier&apos;s acts, omissions or breach of
           obligations, and is subject to applicable law.
         </p>
       </>

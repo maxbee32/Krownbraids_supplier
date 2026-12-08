@@ -194,6 +194,8 @@ function isTrialPlan(plan: Plan): boolean {
 }
 
 export default function SubscriptionPage() {
+  const [cancellation, setCancellation] = useState<{ paidUntil: string | null; cancelAtPeriodEnd: boolean; ended: boolean } | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [business, setBusiness] = useState<BusinessProfile | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [usage, setUsage] = useState<Usage>({ productCount: 0 });
@@ -224,7 +226,7 @@ export default function SubscriptionPage() {
       }
 
       try {
-        const [subRes, plansRes, productsRes] = await Promise.all([
+        const [subRes, plansRes, productsRes, cancellationRes] = await Promise.all([
           fetch("/api/auth/onboarding/me", {
             headers: { Authorization: `Bearer ${token}` },
           }),
@@ -232,7 +234,13 @@ export default function SubscriptionPage() {
           fetch("/api/auth/products", {
             headers: { Authorization: `Bearer ${token}` },
           }),
+          fetch("/api/auth/subscription/cancel", {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: "no-store",
+          }).catch(() => null),
         ]);
+
+        if (cancellationRes?.ok) setCancellation(await cancellationRes.json());
 
         const subData = await subRes.json().catch(() => ({}));
         const plansRaw = await plansRes.json().catch(() => null);
@@ -274,6 +282,26 @@ export default function SubscriptionPage() {
 
     load();
   }, []);
+
+  const cancelAtPeriodEnd = async () => {
+    const token = localStorage.getItem("adminToken");
+    if (!token || !window.confirm("Stop renewal at the end of your current paid period?")) return;
+    setCancelling(true);
+    setActionError(null);
+    try {
+      const response = await fetch("/api/auth/subscription/cancel", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Unable to schedule cancellation.");
+      setCancellation(result);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unable to schedule cancellation.");
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const days = business?.subscriptionEndDate
     ? daysRemaining(business.subscriptionEndDate)
@@ -606,6 +634,18 @@ export default function SubscriptionPage() {
             </div>
 
             <div className="space-y-0 divide-y divide-neutral-100">
+              {cancellation?.paidUntil && (
+                <BillingRow label="Paid through" value={new Date(cancellation.paidUntil).toLocaleString("en-GB", { timeZone: "UTC" }) + " UTC"} />
+              )}
+              {cancellation?.cancelAtPeriodEnd && !cancellation.ended && (
+                <BillingRow label="Automatic renewal" value="Cancellation scheduled" />
+              )}
+              {cancellation && !cancellation.cancelAtPeriodEnd && !cancellation.ended && (
+                <button type="button" onClick={cancelAtPeriodEnd} disabled={cancelling}
+                  className="my-3 rounded-lg border border-neutral-200 px-3 py-2 text-sm font-semibold text-neutral-900 disabled:opacity-50">
+                  {cancelling ? "Scheduling cancellation…" : "Cancel at end of paid period"}
+                </button>
+              )}
               <BillingRow
                 label="Payment method"
                 value="Card"
@@ -840,7 +880,7 @@ export default function SubscriptionPage() {
                     {/* Features */}
                     <div className="flex-1 py-5">
                       <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        What's included
+                        What&apos;s included
                       </p>
 
                       <ul className="space-y-3">
@@ -993,7 +1033,7 @@ export default function SubscriptionPage() {
 
               <p className="mt-2 text-sm leading-relaxed text-neutral-600">
                 Downgrading is a billing change we handle manually so you
-                don't lose access before your current subscription period ends.
+                don&apos;t lose access before your current subscription period ends.
               </p>
 
               <div className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4">

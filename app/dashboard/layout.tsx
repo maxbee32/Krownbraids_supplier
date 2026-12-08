@@ -2,7 +2,7 @@
 // app/dashboard/layout.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
@@ -85,6 +85,10 @@ function daysBadge(days: number | null): string {
   return "bg-green-100 text-green-700 border-green-200";
 }
 
+const subscribeToHydration = () => () => {};
+const hydrated = () => true;
+const serverHydrated = () => false;
+
 export default function DashboardLayout({
   children,
 }: {
@@ -94,12 +98,8 @@ export default function DashboardLayout({
   const pathname = usePathname();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const isHydrated = useSyncExternalStore(subscribeToHydration, hydrated, serverHydrated);
   const [unreadCount, setUnreadCount] = useState(0);
-
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
 
   const token = useAuthToken();
   const isAuthed = !!token;

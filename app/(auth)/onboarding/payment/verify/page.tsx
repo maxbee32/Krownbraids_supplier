@@ -16,6 +16,7 @@ function PaymentVerifyContent() {
 
   useEffect(() => {
     const urlCheckoutId =
+      searchParams.get("session_id") ||
       searchParams.get("checkoutId") ||
       searchParams.get("checkout_id");
 
@@ -26,19 +27,13 @@ function PaymentVerifyContent() {
 
     const finalCheckoutId = urlCheckoutId || storedCheckoutId;
 
-    console.log("🔍 Verify page loaded");
-    console.log("   All URL params:", Object.fromEntries(searchParams.entries()));
-    console.log("   URL checkoutId:", urlCheckoutId);
-    console.log("   localStorage checkoutId:", storedCheckoutId);
-    console.log("   Using:", finalCheckoutId);
-
-    if (!finalCheckoutId) {
-      setStatus("error");
-      setMessage("Missing payment reference. Please contact support.");
-      return;
-    }
 
     const verify = async () => {
+      if (!finalCheckoutId) {
+        setStatus("error");
+        setMessage("Missing payment reference. Please contact support.");
+        return;
+      }
       try {
         const token = localStorage.getItem("adminToken");
         if (!token) {
@@ -46,17 +41,15 @@ function PaymentVerifyContent() {
           return;
         }
 
-        console.log("🔍 Verifying with backend:", finalCheckoutId);
 
         const res = await fetch(
-          `/api/auth/supplier-payment/verify/${finalCheckoutId}`,
+          `/api/auth/supplier-payment/verify/${encodeURIComponent(finalCheckoutId)}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
 
         const data = await res.json();
-        console.log("📥 Verify response:", data);
 
-        if (res.ok && data.success) {
+        if (res.ok && data.userType === "SUPPLIER" && data.stripeStatus === "paid" && data.status === "SUCCESS") {
           localStorage.removeItem("checkoutId");
 
           setStatus("success");
@@ -75,7 +68,8 @@ function PaymentVerifyContent() {
       }
     };
 
-    verify();
+    const pending = window.setTimeout(verify, 0);
+    return () => window.clearTimeout(pending);
   }, [searchParams, router]);
 
   const handleLogout = () => {

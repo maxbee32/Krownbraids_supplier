@@ -1,35 +1,33 @@
-// next.config.ts
-import type { NextConfig } from "next";
+﻿import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
+  poweredByHeader: false,
+
   images: {
     remotePatterns: [
-      // Dev — local supplier service
       {
         protocol: "http",
         hostname: "localhost",
         port: "8085",
         pathname: "/uploads/**",
       },
-      // Dev — Docker internal network name (if you render server-side)
       {
         protocol: "http",
         hostname: "krownbraids-supplier-service",
         port: "8085",
         pathname: "/uploads/**",
       },
-      // Dev — ngrok tunnel
       {
         protocol: "https",
-        hostname: "5836-82-36-98-104.ngrok-free.app",
+        hostname: "api-dev.krownventures.com",
         pathname: "/supservice/uploads/**",
       },
-      // Production — swap for your real domain when you deploy
-      // {
-      //   protocol: "https",
-      //   hostname: "api.krownbraids.com",
-      //   pathname: "/uploads/**",
-      // },
+      {
+        protocol: "https",
+        hostname: "api-dev.krownventures.com",
+        pathname: "/supservice/api/v1/auth/**",
+      },
     ],
   },
 };

@@ -2,15 +2,14 @@
 import { NextResponse } from "next/server";
 
 const BACKEND_URL =
-  process.env.BACKEND_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice/api/v1/auth";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth`;
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    console.log("=== Supplier Forgot Password API Route ===");
-    console.log("Forgot password attempt for:", body.email);
+    ;
+    ;
 
     if (!body.email) {
       return NextResponse.json(
@@ -20,7 +19,7 @@ export async function POST(request: Request) {
     }
 
     const backendUrl = `${BACKEND_URL}/suppliers/forgot-password`;
-    console.log("Calling backend:", backendUrl);
+    ;
 
     const response = await fetch(backendUrl, {
       method: "POST",
@@ -36,8 +35,8 @@ export async function POST(request: Request) {
     });
 
     const rawResponse = await response.text();
-    console.log("Backend status:", response.status);
-    console.log("Raw backend response:", rawResponse);
+    ;
+    ;
 
     let data;
     try {
@@ -63,7 +62,7 @@ export async function POST(request: Request) {
       { status: 200 }
     );
   } catch (error) {
-    console.error("Supplier forgot-password API error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }

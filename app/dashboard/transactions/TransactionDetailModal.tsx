@@ -209,16 +209,16 @@ function DetailRow({
   );
 }
 
-export function TransactionDetailModal({
+export function TransactionDetailModal(props: Props) {
+  return <TransactionDetailModalContent key={props.transaction?.id} {...props} />;
+}
+
+function TransactionDetailModalContent({
   transaction,
   isOpen,
   onClose,
 }: Props) {
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setCopied(false);
-  }, [transaction?.id]);
 
   useEffect(() => {
     if (!isOpen) return;

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MagnifyingGlassIcon,
   EyeIcon,
@@ -171,7 +171,46 @@ function normalizeStatus(
   }
 }
 
-function mapSummary(raw: any): Order {
+interface OrderItemResponse {
+  baseCommissionRate?: number | string | null;
+  categoryCommissionRate?: number | string | null;
+  commissionAmount?: number | string | null;
+  imageUrl?: string | null;
+  lineTotal?: number | string | null;
+  productName?: string | null;
+  quantity?: number | string | null;
+  supplierPayout?: number | string | null;
+  unitPrice?: number | string | null;
+}
+
+interface OrderResponse {
+  createdAt?: string | null;
+  currency?: string | null;
+  firstItemName?: string | null;
+  fulfilledAt?: string | null;
+  id: number | string;
+  itemCount?: number;
+  items?: OrderItemResponse[];
+  orderNumber: string;
+  paidAt?: string | null;
+  shipping?: number | string | null;
+  shippingAddress?: string | null;
+  shippingCity?: string | null;
+  shippingCountry?: string | null;
+  shippingName?: string | null;
+  shippingNotes?: string | null;
+  shippingPhone?: string | null;
+  shippingPostalCode?: string | null;
+  status: string;
+  subtotal?: number | string | null;
+  thumbnailUrl?: string | null;
+  total?: number | string | null;
+  totalCommission?: number | string | null;
+  totalSupplierPayout?: number | string | null;
+  trackingNumber?: string | null;
+}
+
+function mapSummary(raw: OrderResponse): Order {
   return {
     id: String(raw.id),
     reference: raw.orderNumber,
@@ -209,9 +248,9 @@ function mapSummary(raw: any): Order {
   };
 }
 
-function mapDetail(raw: any): Order {
+function mapDetail(raw: OrderResponse): Order {
   const items = Array.isArray(raw.items)
-    ? raw.items.map((it: any, i: number) => ({
+    ? raw.items.map((it, i) => ({
         id: `${raw.orderNumber}-${i}`,
         productName: it.productName ?? "Item",
         sku: null,
@@ -451,7 +490,7 @@ export default function OrdersPage() {
 
   /* ---------- Load list ---------- */
 
-  const loadOrders = async () => {
+  const loadOrders = useCallback(async () => {
     setLoading(true);
     setError(null);
 
@@ -495,18 +534,18 @@ export default function OrdersPage() {
 
       setOrders(content);
       setTotalPages(json.totalPages ?? 1);
-    } catch (err: any) {
-      setError(err.message ?? "Could not load orders");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load orders");
       setOrders([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter, page]);
 
   useEffect(() => {
-    loadOrders();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, page]);
+    const pending = window.setTimeout(loadOrders, 0);
+    return () => window.clearTimeout(pending);
+  }, [loadOrders]);
 
   /* ---------- Drawer ---------- */
 
@@ -589,8 +628,8 @@ export default function OrdersPage() {
       );
 
       setTimeout(() => setSuccessBanner(null), 4000);
-    } catch (err: any) {
-      setError(err.message ?? "Could not fulfil order");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not fulfil order");
       throw err;
     }
   };

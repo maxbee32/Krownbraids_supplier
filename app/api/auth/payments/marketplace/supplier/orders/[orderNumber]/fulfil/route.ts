@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const PAYMENT_SERVICE_URL =
   process.env.PAYMENT_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/pservice";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`;
 
 export async function PATCH(
   request: NextRequest,
@@ -39,7 +39,7 @@ export async function PATCH(
       headers: { "Content-Type": "application/json" },
     });
   } catch (err) {
-    console.error("[supplier-fulfil] proxy error:", err);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { error: "Could not reach payment service" },
       { status: 502 }

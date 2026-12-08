@@ -3,11 +3,11 @@ import { NextResponse } from "next/server";
 
 const PAYMENT_SERVICE_URL =
   process.env.PAYMENT_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/pservice";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`;
 
 export async function POST(request: Request) {
   try {
-    console.log("=== Supplier Stripe Session API Route ===");
+    ;
 
     const authHeader = request.headers.get("authorization");
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    console.log("Stripe session request:", body);
+    ;
 
     // ─────────────────────────────────────────
     // Validate required fields
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     }
 
     if (!body.supplierId) {
-      console.error("❌ supplierId is missing");
+      console.error("Supplier API request issue");
       return NextResponse.json(
         { message: "Supplier ID is required" },
         { status: 400 }
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     }
 
     const backendUrl = `${PAYMENT_SERVICE_URL}/api/v1/auth/stripe/create-embedded-session`;
-    console.log("Calling backend:", backendUrl);
+    ;
 
     // Force the userType so this route can only ever create supplier sessions
     const payload = {
@@ -63,8 +63,7 @@ export async function POST(request: Request) {
     });
 
     const rawResponse = await response.text();
-    console.log("Backend status:", response.status);
-    console.log("Raw response:", rawResponse);
+    ;
 
     let data;
     try {
@@ -83,7 +82,7 @@ export async function POST(request: Request) {
     // Returns: { clientSecret: "cs_test_...", sessionId: "cs_test_..." }
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    console.error("Stripe create session error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }

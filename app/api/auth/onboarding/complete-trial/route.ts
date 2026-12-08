@@ -2,8 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND_URL =
-  process.env.BACKEND_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice/api/v1/auth";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth`;
 
 export async function PUT(request: NextRequest) {
   const auth = request.headers.get("authorization");
@@ -39,7 +38,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(data, { status: res.status });
   } catch (error) {
-    console.error("complete-trial proxy error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { success: false, message: "Internal server error" },
       { status: 500 }

@@ -1,9 +1,9 @@
-// app/api/auth/onboarding/route.ts
+﻿// app/api/auth/onboarding/route.ts
 import { NextResponse } from "next/server";
 
 const SUPPLIER_SERVICE_URL =
   process.env.SUPPLIER_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app /supservice/api/v1/auth";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth`;
 
 
 /**
@@ -12,7 +12,7 @@ const SUPPLIER_SERVICE_URL =
  */
 export async function POST(request: Request) {
   try {
-    console.log("=== Supplier Onboarding API Route ===");
+    ;
 
     const authHeader = request.headers.get("authorization");
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -23,11 +23,11 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    console.log("Onboarding payload:", body);
+    ;
 
-    // ✅ Forward to supplier-service
+    // âœ… Forward to supplier-service
     const backendUrl = `${SUPPLIER_SERVICE_URL}/suppliers/onboarding`;
-    console.log("Calling backend:", backendUrl);
+    ;
 
     const response = await fetch(backendUrl, {
       method: "POST",
@@ -41,8 +41,8 @@ export async function POST(request: Request) {
     });
 
     const rawResponse = await response.text();
-    console.log("Backend status:", response.status);
-    console.log("Raw response:", rawResponse);
+    ;
+    ;
 
     let data;
     try {
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    console.error("Supplier onboarding error:", error);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }

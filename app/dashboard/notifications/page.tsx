@@ -162,7 +162,8 @@ export default function NotificationsPage() {
   }, [filter]);
 
   useEffect(() => {
-    load();
+    const pending = window.setTimeout(load, 0);
+    return () => window.clearTimeout(pending);
   }, [load]);
 
   const handleMarkRead = async (id: number) => {
@@ -600,7 +601,7 @@ export default function NotificationsPage() {
         <div className="mt-5 flex items-center justify-center gap-2 text-center">
           <CheckCircleIcon className="h-3.5 w-3.5 text-neutral-400" />
           <p className="text-[11px] text-neutral-400">
-            You're viewing your latest account updates.
+            You&apos;re viewing your latest account updates.
           </p>
         </div>
       </div>

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 const SUPPLIER_SERVICE_URL =
   process.env.SUPPLIER_SERVICE_URL ||
-  "https://75e6-82-36-98-104.ngrok-free.app/supservice/api/v1/auth";
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice/api/v1/auth`;
 
 export async function GET(request: Request) {
   try {
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(data, { status: res.status });
   } catch (err) {
-    console.error("Categories error:", err);
+    console.error("Supplier API request issue");
     return NextResponse.json(
       { success: false, message: "Internal server error" },
       { status: 500 }
